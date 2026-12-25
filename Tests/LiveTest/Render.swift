@@ -1,5 +1,5 @@
 import AppKit
-@testable import OptTabCore
+import OptTabCore
 
 /// Draws the interface into PNG files with made-up titles. Nothing is shown on screen.
 /// Appearance and language are forced here only; the app follows the system.
