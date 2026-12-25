@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WindowCyclerCore
+import OptTabCore
 
 struct SwitchStateTests {
     private typealias State = SwitchState<String>

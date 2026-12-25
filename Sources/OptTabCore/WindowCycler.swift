@@ -1,0 +1,81 @@
+import ApplicationServices
+import os
+
+public struct AppWindow: Equatable {
+    let element: AXUIElement
+    public let isMinimised: Bool
+
+    /// Same window, whatever its state. AXUIElement compares with CFEqual.
+    public static func == (lhs: AppWindow, rhs: AppWindow) -> Bool {
+        lhs.element == rhs.element
+    }
+}
+
+/// Reads and switches one app's windows through the Accessibility API.
+/// Every failure is logged and ends in a no-op. Window titles are never logged.
+public enum WindowCycler {
+    private static let log = Logger(subsystem: "local.opttab", category: "windows")
+
+    /// Limits every Accessibility call in this process, so a hung app cannot freeze it.
+    public static func setMessagingTimeout() {
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
+    }
+
+    /// The app's standard windows, and the one the user is on. Nil if the app cannot be read.
+    public static func windows(pid: pid_t) -> (all: [AppWindow], focused: AppWindow?)? {
+        let app = AXUIElementCreateApplication(pid)
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
+        guard error == .success, let elements = value as? [AXUIElement] else {
+            log.error("Reading windows of pid \(pid) failed: AXError \(error.rawValue)")
+            return nil
+        }
+        let all = elements
+            .filter { attribute($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole }
+            .map { AppWindow(element: $0, isMinimised: isMinimised($0)) }
+
+        // The focused window can be a dialog that is not in the list; then use the main window.
+        let focusedElement = attribute(app, kAXFocusedWindowAttribute)
+        let focused = all.first { focusedElement != nil && CFEqual($0.element, focusedElement) }
+            ?? all.first { attribute($0.element, kAXMainAttribute) as? Bool == true }
+        log.info("pid \(pid): \(elements.count) windows, \(all.count) standard, \(all.filter(\.isMinimised).count) minimised")
+        return (all, focused)
+    }
+
+    public static func title(of window: AppWindow) -> String {
+        attribute(window.element, kAXTitleAttribute) as? String ?? ""
+    }
+
+    /// Restores the window if it is minimised, then makes it main and raises it.
+    @discardableResult
+    public static func activate(_ window: AppWindow) -> Bool {
+        // Read again: the state may have changed while the panel was open.
+        if isMinimised(window.element),
+           !set(window.element, kAXMinimizedAttribute, false) { return false }
+        let isMain = set(window.element, kAXMainAttribute, true)
+        let error = AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
+        if error != .success { log.error("Raising a window failed: AXError \(error.rawValue)") }
+        return isMain && error == .success
+    }
+
+    private static func isMinimised(_ element: AXUIElement) -> Bool {
+        attribute(element, kAXMinimizedAttribute) as? Bool ?? false
+    }
+
+    private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(element, name as CFString, &value)
+        if error != .success, error != .noValue {
+            log.error("Reading \(name, privacy: .public) failed: AXError \(error.rawValue)")
+        }
+        return error == .success ? value : nil
+    }
+
+    private static func set(_ element: AXUIElement, _ name: String, _ value: Bool) -> Bool {
+        let error = AXUIElementSetAttributeValue(element, name as CFString, value as CFBoolean)
+        if error != .success {
+            log.error("Setting \(name, privacy: .public) failed: AXError \(error.rawValue)")
+        }
+        return error == .success
+    }
+}
