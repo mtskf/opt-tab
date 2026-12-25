@@ -5,17 +5,17 @@
 
 "Welcome to OptTab" = "OptTab へようこそ";
 "Option key and Tab key" = "Option キーと Tab キー";
-"Hold ⌥ and press ⇥" = "⌥ を押したまま ⇥";
-"Switches between the windows of the app you are using.\nRelease ⌥ to go to the selected window." = "使っているアプリのウィンドウだけを切り替えます。\n⌥ を離すと、選んだウィンドウに移ります。";
+"Hold Option and press Tab" = "Option を押したまま Tab";
+"Each Tab press selects the next window of the current app.\nRelease Option to switch to the selected window." = "Tab を押すたびに、今のアプリのウィンドウを順に選びます。\nOption を離すと、選んだウィンドウに切り替わります。";
 "Choose by title" = "タイトルを見て選ぶ";
-"Dot and bold: current window. Icon at the right: minimised.\n↑ and ↓ work too. Esc cancels." = "丸と太字は今のウィンドウ、右端のアイコンは最小化中です。\n↑ ↓ でも選べます。Esc でやめます。";
+"Dot: current window. Down arrow: minimised.\n↑ and ↓ work too. Esc cancels." = "丸は今のウィンドウ、下向き矢印は最小化中です。\n↑ ↓ でも選べます。Esc でやめます。";
 "Spreadsheet" = "表計算";
 "2026 - Budget" = "2026 - 予算案";
 "2025 - Budget" = "2025 - 予算案";
 "Meeting notes" = "会議メモ";
 "Last step: one permission" = "最後に、許可を 1 つ";
-"OptTab needs it to read the list of windows.\nIt needs no Screen Recording or Input Monitoring." = "ウィンドウの一覧を読むために必要です。\n画面収録や入力監視の許可は要りません。";
-"OptTab needs it to read the list of windows.\nAlready on but not working? Remove OptTab from the list and add it again." = "ウィンドウの一覧を読むために必要です。\nオンなのに動かない時は、リストから OptTab を削除して追加し直してください。";
+"It lets OptTab list windows and bring up the one you choose.\nmacOS always shows a strong warning for this permission." = "ウィンドウの一覧を読み、選んだものを手前に出すために使います。\nmacOS が強い警告を出しますが、この許可では必ず出ます。";
+"It lets OptTab list windows and bring up the one you choose.\nAlready on but not working? Remove OptTab from the list and add it again." = "ウィンドウの一覧を読み、選んだものを手前に出すために使います。\nオンなのに動かない時は、リストから OptTab を削除して追加し直してください。";
 "Privacy & Security" = "プライバシーとセキュリティ";
 "Press %@" = "%@ を押す";
 "Recently Requested" = "最近の要求";
@@ -26,7 +26,7 @@
 "Turn on %@" = "%@ をオンにする";
 "Waiting for permission" = "許可を待っています";
 "OptTab is ready" = "準備ができました";
-"Try ⌥⇥ now.\nYou can open this guide from the menu bar at any time." = "⌥⇥ を試してみてください。\nこのガイドは、メニューバーからいつでも開けます。";
+"Try Option + Tab now." = "Option + Tab を試してみてください。";
 "%@ is not allowed yet" = "%@ はまだ許可されていません";
 "To switch its windows, add %@ to OptTab's list in System Settings." = "ウィンドウを切り替えるには、システム設定で OptTab のリストに %@ を追加してください。";
 "%@ cannot be allowed on its own. To switch its windows, choose “Override System Protections” for OptTab in System Settings." = "%@ だけを許可することはできません。ウィンドウを切り替えるには、システム設定で OptTab に「システム保護を上書き」を選んでください。";

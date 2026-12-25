@@ -203,20 +203,20 @@ private struct GuideText {
         let waiting: (String?, String) = (nil, L10n.text("Waiting for permission"))
         switch flow.page {
         case .welcome:
-            headline = L10n.text("Hold ⌥ and press ⇥")
-            message = L10n.text("Switches between the windows of the app you are using.\nRelease ⌥ to go to the selected window.")
+            headline = L10n.text("Hold Option and press Tab")
+            message = L10n.text("Each Tab press selects the next window of the current app.\nRelease Option to switch to the selected window.")
         case .choose:
             headline = L10n.text("Choose by title")
-            message = L10n.text("Dot and bold: current window. Icon at the right: minimised.\n↑ and ↓ work too. Esc cancels.")
+            message = L10n.text("Dot: current window. Down arrow: minimised.\n↑ and ↓ work too. Esc cancels.")
         case .permission:
             headline = L10n.text("Last step: one permission")
             message = L10n.text(isPerApp
-                ? "OptTab needs it to read the list of windows.\nIt needs no Screen Recording or Input Monitoring."
-                : "OptTab needs it to read the list of windows.\nAlready on but not working? Remove OptTab from the list and add it again.")
+                ? "It lets OptTab list windows and bring up the one you choose.\nmacOS always shows a strong warning for this permission."
+                : "It lets OptTab list windows and bring up the one you choose.\nAlready on but not working? Remove OptTab from the list and add it again.")
             status = waiting
         case .ready:
             headline = L10n.text("OptTab is ready")
-            message = L10n.text("Try ⌥⇥ now.\nYou can open this guide from the menu bar at any time.")
+            message = L10n.text("Try Option + Tab now.")
         case .problem:
             if case .refused(let name) = flow.state {
                 headline = String(format: L10n.text("%@ refused access"), name)

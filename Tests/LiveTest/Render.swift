@@ -125,6 +125,11 @@ import OptTabCore
                             check("\(file) has a headline, a message and a button", false)
                         }
                     }
+                    // A missing translation silently falls back to English.
+                    if language == "ja" {
+                        let english = untranslated(in: view)
+                        check("\(file) is in Japanese", english.isEmpty, english.joined(separator: "; "))
+                    }
                 }
             }
             check("text and button stay in place on the slides in \(language)",
@@ -186,6 +191,17 @@ import OptTabCore
     }
     guard frames.count == 3 else { return nil }
     return [frames[0].midY, frames[1].maxY, frames[2].midY].map { $0.rounded() }
+}
+
+/// The headline, message and main button if they have no kana or kanji.
+@MainActor private func untranslated(in view: NSView) -> [String] {
+    let parts = PermissionGuide.fixedParts
+    return textViews(in: view).map(\.view)
+        .filter { part in parts.contains { $0 == part.identifier } }
+        .map { ($0 as? NSButton)?.title ?? $0.stringValue }
+        .filter {
+            $0.range(of: "[\\p{Hiragana}\\p{Katakana}\\p{Han}]", options: .regularExpression) == nil
+        }
 }
 
 @MainActor private func accessibilityLabels(in view: NSView?) -> [String] {

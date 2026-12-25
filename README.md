@@ -35,10 +35,10 @@ and is not part of the app. It also has:
     swift run LiveTest --strings build/OptTab.app     # check the languages and icon in a built app
 
 Rendering also checks that the panel follows a light or dark mode change and looks different in the
-two modes, that VoiceOver gets the panel's texts in both languages, that no text of the guide is cut
-off or covered, and that its text and main button stay in place from slide to slide. It fails if an
-image cannot be drawn. Glass is drawn as a flat fill in these images, so they do not show how
-translucent the panel is on screen.
+two modes, that VoiceOver gets the panel's texts in both languages, that the guide's headline, message
+and main button are translated, that no text of the guide is cut off or covered, and that its text and
+main button stay in place from slide to slide. It fails if an image cannot be drawn. Glass is drawn as
+a flat fill in these images, so they do not show how translucent the panel is on screen.
 
 The linker may warn about missing search paths under `/Library/Developer/CommandLineTools/Developer`.
 This package does not set those paths.
@@ -49,6 +49,7 @@ Move `build/OptTab.app` to `/Applications` and open it. A short guide opens: two
 OptTab and one about the permission. It has no title bar; drag it anywhere to move it. It stays above
 other windows until you choose Open System Settings, so that it does not cover the settings. OptTab
 does nothing without the permission, so until then the guide has Quit OptTab instead of a Close button.
+It needs no Screen Recording or Input Monitoring permission.
 
 ### macOS 27.3 and later
 
