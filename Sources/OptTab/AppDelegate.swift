@@ -18,10 +18,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         WindowCycler.setMessagingTimeout()
         controller = SwitchController(
             targetApp: { [weak self] in self?.targetApp },
-            showGuide: { [weak self] app in
+            showGuide: { [weak self] app, refused in
                 self?.updateIcon()
-                self?.guide.show(for: app, takingFocus: false)
-            })
+                self?.guide.show(for: app, takingFocus: false, refused: refused)
+            },
+            appAnswered: { [weak self] in self?.guide.appAnswered($0) })
 
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(appActivated),

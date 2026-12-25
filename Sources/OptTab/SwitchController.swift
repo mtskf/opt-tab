@@ -11,20 +11,24 @@ final class SwitchController {
     private var timer: Timer?
     private var hotkeys: HotkeyManager?
     private let targetApp: () -> NSRunningApplication?
-    private let showGuide: (NSRunningApplication) -> Void
+    private let showGuide: (NSRunningApplication, _ refused: Bool) -> Void
+    private let appAnswered: (NSRunningApplication) -> Void
     /// Off the main thread, so that a slow app cannot freeze the panel's fade.
     /// Serial, so that a new switch sees the result of the last one.
     private let accessibility = DispatchQueue(label: "local.opttab.accessibility", qos: .userInteractive)
 
     var hotkeysRegistered: Bool { hotkeys?.isRegistered ?? false }
 
-    /// `showGuide` gets the app that cannot be controlled.
+    /// `showGuide` gets the app that cannot be controlled, and whether the app itself refused although
+    /// macOS reported access. `appAnswered` gets an app whose windows could be read.
     init(
         targetApp: @escaping () -> NSRunningApplication?,
-        showGuide: @escaping (NSRunningApplication) -> Void
+        showGuide: @escaping (NSRunningApplication, _ refused: Bool) -> Void,
+        appAnswered: @escaping (NSRunningApplication) -> Void
     ) {
         self.targetApp = targetApp
         self.showGuide = showGuide
+        self.appAnswered = appAnswered
         hotkeys = HotkeyManager { [weak self] in self?.handle($0) }
         panel.onClick = { [weak self] index in
             guard let self, let window = state.choose(index) else { return }
@@ -73,7 +77,7 @@ final class SwitchController {
 
     private func begin(_ direction: Direction, in app: NSRunningApplication) -> Bool {
         guard SystemAccess.isAllowed(bundleID: app.bundleIdentifier) else {
-            explainMissingAccess(to: app)
+            explainMissingAccess(to: app, refused: false)
             return false
         }
         let pid = app.processIdentifier
@@ -82,11 +86,12 @@ final class SwitchController {
             windows = try accessibility.sync { try WindowCycler.windows(pid: pid) }
         } catch WindowCycler.ReadError.notAllowed {
             // The app itself refused, although macOS reported access.
-            explainMissingAccess(to: app)
+            explainMissingAccess(to: app, refused: true)
             return false
         } catch {
             return false
         }
+        appAnswered(app)
         return state.begin(
             pid: pid, windows: windows.all, focused: windows.focused, direction: direction,
             includeMinimised: SettingsStore.includeMinimised,
@@ -95,12 +100,12 @@ final class SwitchController {
 
     /// Asks macOS and shows the guide. macOS 27.3 has a question for a single app, but shows it
     /// only to entitled apps. Asking still puts OptTab under Recently Requested in the settings.
-    private func explainMissingAccess(to app: NSRunningApplication) {
-        log.error("No access to pid \(app.processIdentifier)")
+    private func explainMissingAccess(to app: NSRunningApplication, refused: Bool) {
+        log.error("No access to pid \(app.processIdentifier), refused by the app: \(refused)")
         if #available(macOS 27.3, *), let bundleID = app.bundleIdentifier {
             SystemAccess.ask(bundleID: bundleID)
         }
-        showGuide(app)
+        showGuide(app, refused)
     }
 
     private func move(_ direction: Direction) {

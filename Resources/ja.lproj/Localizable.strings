@@ -17,6 +17,9 @@
 "The macOS warnings are expected: this permission is powerful." = "強い権限のため macOS が警告を表示しますが、想定どおりの動作です。";
 "%@ is not allowed yet" = "%@ はまだ許可されていません";
 "To switch its windows, add %@ to OptTab's list in System Settings." = "ウィンドウを切り替えるには、システム設定で OptTab のリストに %@ を追加してください。";
+"%@ refused access" = "%@ がアクセスを拒否しました";
+"macOS reports that OptTab is allowed, but %@ refused its request. Press ⌥⇥ in that app to try again. If it still fails, remove OptTab from the list in System Settings and add it again." = "macOS では許可されていますが、%@ が要求を拒否しました。そのアプリで ⌥⇥ を押して、もう一度お試しください。それでも動かない場合は、システム設定のリストから OptTab を削除して追加し直してください。";
+"Access was refused" = "アクセスが拒否されました";
 "An app does not work? Open System Settings" = "動かないアプリがある場合: システム設定を開く";
 "OptTab is ready" = "準備ができました";
 "Hold Option and press Tab to switch windows" = "Option を押しながら Tab でウィンドウを切り替えます";

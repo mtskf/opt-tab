@@ -11,6 +11,7 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
     private var state = GuideState.needsPermission
     /// The app in front, or the one the user tried to switch windows in.
     private var app: NSRunningApplication?
+    private var refusals = Refusals()
 
     /// `onChange` runs when the permission changes while the guide is open.
     public init(openSettings: @escaping () -> Void, onChange: @escaping () -> Void) {
@@ -18,9 +19,11 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
         self.onChange = onChange
     }
 
-    /// Opens the guide, or brings the open one to the front.
-    public func show(for app: NSRunningApplication?, takingFocus: Bool) {
+    /// Opens the guide, or brings the open one to the front. `refused` means that the app refused a
+    /// request although macOS reported access.
+    public func show(for app: NSRunningApplication?, takingFocus: Bool, refused: Bool = false) {
         self.app = app
+        if refused, let app { refusals.add(Self.id(of: app)) }
         if window == nil {
             state = currentState()
             let window = Self.makeWindow()
@@ -46,15 +49,29 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Call when an app answered a request, which ends an earlier refusal.
+    public func appAnswered(_ app: NSRunningApplication) {
+        guard refusals.contains(Self.id(of: app)) else { return }
+        refusals.remove(Self.id(of: app))
+        check()
+    }
+
+    private static func id(of app: NSRunningApplication) -> Refusals.App {
+        .init(bundleID: app.bundleIdentifier, pid: app.processIdentifier)
+    }
+
     private func currentState() -> GuideState {
         GuideState.current(hasAnyAccess: AXIsProcessTrusted(), app: app.map {
-            .init(name: $0.localizedName ?? $0.bundleIdentifier ?? "?",
-                  isAllowed: SystemAccess.isAllowed(bundleID: $0.bundleIdentifier),
-                  hasBundleID: $0.bundleIdentifier != nil)
+            let isAllowed = SystemAccess.isAllowed(bundleID: $0.bundleIdentifier)
+            refusals.update(Self.id(of: $0), isAllowed: isAllowed)
+            return .init(
+                name: $0.localizedName ?? $0.bundleIdentifier ?? "?", isAllowed: isAllowed,
+                hasBundleID: $0.bundleIdentifier != nil,
+                hasRefused: refusals.contains(Self.id(of: $0)))
         })
     }
 
-    /// Stays above System Settings while the permission is missing.
+    /// Stays above System Settings until the guide has nothing left to fix.
     private func updateLevel() {
         window?.level = state == .ready ? .normal : .floating
     }
@@ -122,11 +139,21 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
             window.animator().setFrame(frame, display: true)
             view.animator().alphaValue = 1
         }
-        let status = state == .ready ? "Access is allowed" : "Waiting for permission"
         NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
-            .announcement: L10n.text(status),
+            .announcement: L10n.text(state.status.text),
             .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
+    }
+}
+
+private extension GuideState {
+    /// The line above the button. The text is also announced to VoiceOver, and is a key for `L10n`.
+    var status: (symbol: String, text: String) {
+        switch self {
+        case .needsPermission, .needsApp: ("circle.dotted", "Waiting for permission")
+        case .refused: ("exclamationmark.circle", "Access was refused")
+        case .ready: ("checkmark.circle.fill", "Access is allowed")
+        }
     }
 }
 
@@ -167,6 +194,11 @@ private final class GuideView: NSView {
             message = String(
                 format: L10n.text("To switch its windows, add %@ to OptTab's list in System Settings."),
                 name)
+        case .refused(let name):
+            headline = String(format: L10n.text("%@ refused access"), name)
+            message = String(
+                format: L10n.text("macOS reports that OptTab is allowed, but %@ refused its request. Press ⌥⇥ in that app to try again. If it still fails, remove OptTab from the list in System Settings and add it again."),
+                name)
         case .ready:
             headline = L10n.text("OptTab is ready")
             message = L10n.text("Hold Option and press Tab to switch windows")
@@ -195,7 +227,7 @@ private final class GuideView: NSView {
         add(Self.text(headline, size: Metrics.headlineSize, weight: .semibold), after: 28)
         add(Self.text(message, size: Metrics.bodySize, secondary: true), after: 8)
         if state == .needsPermission { add(Self.steps(isPerApp: isPerApp), after: 24) }
-        add(Self.status(isReady: isReady), after: 24)
+        add(Self.status(state.status), after: 24)
         add(button, after: 16)
         if state == .needsPermission {
             addNote(isPerApp
@@ -282,15 +314,13 @@ private final class GuideView: NSView {
         return stack
     }
 
-    private static func status(isReady: Bool) -> NSView {
+    private static func status(_ status: (symbol: String, text: String)) -> NSView {
         let symbol = NSImage(
-            systemSymbolName: isReady ? "checkmark.circle.fill" : "circle.dotted",
-            accessibilityDescription: nil) ?? NSImage()
+            systemSymbolName: status.symbol, accessibilityDescription: nil) ?? NSImage()
         let icon = NSImageView(image: symbol)
         icon.contentTintColor = .labelColor
         let label = NSTextField.label(
-            L10n.text(isReady ? "Access is allowed" : "Waiting for permission"),
-            size: Metrics.bodySize, weight: .medium)
+            L10n.text(status.text), size: Metrics.bodySize, weight: .medium)
         let row = NSStackView(views: [icon, label])
         row.spacing = 6
         row.setHuggingPriority(.required, for: .horizontal)

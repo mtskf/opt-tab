@@ -54,6 +54,10 @@ The guide notices the change within about a second. If you allowed only some app
 another app opens the guide, which names the app to add.
 
 - An app without a bundle identifier cannot be added on its own. It needs access to all apps.
+- An app can refuse OptTab even though macOS reports access (`AXUIElement.h` calls the report
+  advisory). The guide then says that the app refused, until OptTab can read that app's windows
+  again: press ⌥⇥ in the app to retry. Removing the access also ends it, if the guide is open for that
+  app at the time. No app has been seen doing this yet.
 - Unconfirmed: third-party reports say that access to one app may first last only 24 hours, and can
   be changed in the settings.
 

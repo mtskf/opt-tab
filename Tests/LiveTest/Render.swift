@@ -65,7 +65,7 @@ import AppKit
             setMode(mode)
             let states: [(String, GuideState)] = [
                 ("not-granted", .needsPermission), ("app-missing", .needsApp("Finder")),
-                ("granted", .ready),
+                ("refused", .refused("Finder")), ("granted", .ready),
             ]
             for (state, guideState) in states {
                 // Before macOS 27.3, access is never limited to some apps.
