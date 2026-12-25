@@ -16,6 +16,8 @@ struct WindowCyclerTests {
         var delay: TimeInterval = 0
         /// Attributes that fail, in every element.
         var failures: [String: Failure] = [:]
+        /// Positions of the windows that are dialogs. The second window has the focus, the third is main.
+        var dialogs: Set<Int> = []
         private(set) var requests: [String] = []
         private var time: TimeInterval = 0
 
@@ -37,7 +39,9 @@ struct WindowCyclerTests {
             case kAXWindowsAttribute: return (.success, windows as CFArray)
             case kAXFocusedWindowAttribute: return (.success, windows[1])
             case kAXMinimizedAttribute: return (.success, false as CFBoolean)
-            case kAXSubroleAttribute: return (.success, kAXStandardWindowSubrole as CFString)
+            case kAXSubroleAttribute:
+                let isDialog = index.map(dialogs.contains) ?? false
+                return (.success, (isDialog ? kAXDialogSubrole : kAXStandardWindowSubrole) as CFString)
             case kAXMainAttribute: return (.success, (index == 2) as CFBoolean)
             case kAXTitleAttribute: return (.success, "W\((index ?? -1) + 1)" as CFString)
             default: return (.attributeUnsupported, nil)
@@ -49,6 +53,35 @@ struct WindowCyclerTests {
         kAXWindowsAttribute, kAXMinimizedAttribute, kAXSubroleAttribute, kAXFocusedWindowAttribute,
         kAXMainAttribute,
     ]
+
+    // MARK: A dialog in front
+
+    @Test func theMainWindowBehindAFocusedDialogIsNotTheFocusedOne() throws {
+        let app = FakeApp()
+        app.dialogs = [1]
+        let read = try WindowCycler.windows(pid: 1, reader: app.reader)
+        #expect(read.all == [app.listed[0], app.listed[2]])
+        #expect(read.focused == nil)
+        #expect(read.behind == app.listed[2])
+    }
+
+    /// From the read to the choice: the user can go from the dialog to the only window.
+    @Test(arguments: [true, false])
+    func theOnlyWindowBehindAFocusedDialogCanBeChosen(byClick: Bool) throws {
+        let app = FakeApp()
+        app.dialogs = [0, 1]
+        let read = try WindowCycler.windows(pid: 1, reader: app.reader)
+        var state = SwitchState<AppWindow>()
+        let began = state.begin(
+            pid: 1, windows: read.all, focused: read.focused, behind: read.behind, direction: .next,
+            includeMinimised: true, now: 0, isMinimised: \.isMinimised)
+        #expect(began)
+        #expect(!state.hasCurrent)
+        let shown = state.tick(now: 1, optionDown: true, frontmostPID: 1)
+        #expect(shown == .showPanel)
+        let end = byClick ? state.choose(0) : state.tick(now: 2, optionDown: false, frontmostPID: 1)
+        #expect(end == .commit(app.listed[2]))
+    }
 
     // MARK: Time-outs
 
@@ -104,6 +137,7 @@ struct WindowCyclerTests {
         #expect(read.all == app.listed)
         #expect(read.all.allSatisfy { !$0.isMinimised })
         #expect(read.focused == app.listed[2])
+        #expect(read.behind == nil)
     }
 
     @Test func quickFailureOfTheSubroleLeavesTheWindowsOut() throws {

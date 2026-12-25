@@ -72,6 +72,8 @@ import OptTabCore
             let difference = maximumDifference(openImage, png(of: fresh.contentView))
             check("open panel follows the switch to \(name)", difference <= 2, "difference \(difference)")
 
+            save("panel-1-\(sample.language)-\(name)",
+                 png(of: panel(sample.app, Array(sample.windows.prefix(1)), selected: 0).contentView))
             let fifteen = (1...15).map { ("\($0) - \(sample.windows[($0 - 1) % 4].0)", $0 % 4 == 0) }
             for selected in [3, 14] {
                 save("panel-15-\(sample.language)-\(name)-row-\(selected + 1)",

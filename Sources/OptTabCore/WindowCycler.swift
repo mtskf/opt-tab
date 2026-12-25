@@ -49,12 +49,13 @@ public enum WindowCycler {
         case failed
     }
 
-    /// The app's standard windows, and the one the user is on.
-    public static func windows(pid: pid_t) throws -> (all: [AppWindow], focused: AppWindow?) {
+    /// The app's standard windows, and the one the user is on. If that is something that is not in the
+    /// list, such as a dialog, `focused` is nil and `behind` is the app's main window.
+    public static func windows(pid: pid_t) throws -> (all: [AppWindow], focused: AppWindow?, behind: AppWindow?) {
         try windows(pid: pid, reader: .system)
     }
 
-    static func windows(pid: pid_t, reader: Reader) throws -> (all: [AppWindow], focused: AppWindow?) {
+    static func windows(pid: pid_t, reader: Reader) throws -> (all: [AppWindow], focused: AppWindow?, behind: AppWindow?) {
         let app = AXUIElementCreateApplication(pid)
         let (error, value) = reader.copy(app, kAXWindowsAttribute)
         guard error == .success, let elements = value as? [AXUIElement] else {
@@ -65,12 +66,13 @@ public enum WindowCycler {
             .map { AppWindow(element: $0, isMinimised: try isMinimised($0, reader)) }
             .filter { try isSwitchable($0, reader) }
 
-        // The focused window can be a dialog that is not in the list; then use the main window.
         let focusedElement = try attribute(app, kAXFocusedWindowAttribute, reader)
-        let focused = try all.first { focusedElement != nil && CFEqual($0.element, focusedElement) }
-            ?? all.first { try attribute($0.element, kAXMainAttribute, reader) as? Bool == true }
+        let focused = all.first { focusedElement != nil && CFEqual($0.element, focusedElement) }
+        let main = try focused == nil
+            ? all.first { try attribute($0.element, kAXMainAttribute, reader) as? Bool == true } : nil
         log.info("pid \(pid): \(elements.count) windows, \(all.count) listed, \(all.filter(\.isMinimised).count) minimised")
-        return (all, focused)
+        // Without an answer about the focus, the main window is the best guess for it.
+        return focusedElement == nil ? (all, focused ?? main, nil) : (all, focused, main)
     }
 
     /// AppKit windows report AXDialog instead of AXStandardWindow while they are minimised

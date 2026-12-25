@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import OptTabCore
+@testable import OptTabCore
 
 struct SwitchStateTests {
     private typealias State = SwitchState<String>
@@ -53,6 +53,17 @@ struct SwitchStateTests {
         #expect(!started(["a", "b", "c"], focused: "a", minimised: ["a"], include: false).hasCurrent)
     }
 
+    /// With several windows, the switch goes past the main window behind a dialog, as if it had the focus.
+    @Test func theWindowBehindADialogCountsAsCurrentAmongSeveral() {
+        var state = State()
+        let began = state.begin(
+            pid: 1, windows: ["a", "b"], focused: nil, behind: "a", direction: .next,
+            includeMinimised: true, now: 0, isMinimised: { _ in false })
+        #expect(began)
+        #expect(state.hasCurrent)
+        #expect(selected(state) == "b")
+    }
+
     @Test func movingWrapsBothWays() {
         var state = started(["a", "b", "c"], focused: "a")
         var visited: [String?] = []
@@ -65,8 +76,7 @@ struct SwitchStateTests {
 
     @Test func nothingToSwitchTo() {
         #expect(!started([], focused: nil).isActive)
-        #expect(!started(["a"], focused: "a").isActive)
-        #expect(!started(["a"], focused: nil).isActive)
+        #expect(!started(["a"], focused: nil, minimised: ["a"], include: false).isActive)
     }
 
     @Test func onlyMinimisedWindowIsSelected() {
@@ -77,8 +87,158 @@ struct SwitchStateTests {
     @Test func minimisedWindowsAreLeftOutWhenTheSettingIsOff() {
         let state = started(["a", "b", "c"], focused: "a", minimised: ["b"], include: false)
         #expect(state.windows == ["a", "c"])
-        #expect(!started(["a", "b"], focused: "a", minimised: ["b"], include: false).isActive)
-        #expect(!started(["a"], focused: nil, minimised: ["a"], include: false).isActive)
+        #expect(started(["a", "b"], focused: "a", minimised: ["b"], include: false).windows == ["a"])
+    }
+
+    // MARK: One window
+
+    @Test(arguments: [Direction.next, .previous])
+    func theOnlyWindowIsShownAndStaysSelected(direction: Direction) {
+        var state = started(["a"], focused: "a", direction)
+        #expect(selected(state) == "a")
+        #expect(state.hasCurrent)
+        #expect(state.tick(now: 0.1, optionDown: true, frontmostPID: 1) == .none)
+        #expect(state.tick(now: 0.2, optionDown: true, frontmostPID: 1) == .showPanel)
+        state.move(.next)
+        #expect(selected(state) == "a")
+        state.move(.previous)
+        #expect(selected(state) == "a")
+    }
+
+    /// Also when the user is on something that is not in the list, such as a dialog.
+    @Test(arguments: ["a", nil])
+    func aQuickTapWithOneOpenWindowDoesNothing(focused: String?) {
+        var state = started(["a"], focused: focused)
+        #expect(state.tick(now: 0.05, optionDown: false, frontmostPID: 1) == .cancel)
+        #expect(!state.isActive)
+    }
+
+    @Test func releasingOnTheOnlyWindowDoesNothingWhenItIsTheCurrentOne() {
+        var state = started(["a"], focused: "a")
+        #expect(state.tick(now: 0.2, optionDown: true, frontmostPID: 1) == .showPanel)
+        #expect(state.tick(now: 0.3, optionDown: false, frontmostPID: 1) == .cancel)
+        #expect(!state.isActive)
+    }
+
+    @Test func releasingOnTheOnlyWindowSwitchesWhenTheUserIsNotOnIt() {
+        var state = started(["a"], focused: "dialog")
+        #expect(state.tick(now: 0.2, optionDown: true, frontmostPID: 1) == .showPanel)
+        #expect(state.tick(now: 0.3, optionDown: false, frontmostPID: 1) == .commit("a"))
+    }
+
+    @Test func clickingTheOnlyCurrentWindowEndsTheSwitch() {
+        var state = started(["a"], focused: "a")
+        #expect(state.tick(now: 0.2, optionDown: true, frontmostPID: 1) == .showPanel)
+        #expect(state.choose(0) == .cancel)
+        #expect(!state.isActive)
+    }
+
+    @Test func escapeEndsASwitchWithOneWindow() {
+        var state = started(["a"], focused: "a")
+        #expect(state.tick(now: 0.2, optionDown: true, frontmostPID: 1) == .showPanel)
+        state.cancel()
+        #expect(state.tick(now: 0.3, optionDown: false, frontmostPID: 1) == .none)
+    }
+
+    @Test(arguments: [0.05, 1])
+    func theOnlyMinimisedWindowIsRestoredOnRelease(released: TimeInterval) {
+        var state = started(["a"], focused: "a", minimised: ["a"])
+        _ = state.tick(now: released - 0.01, optionDown: true, frontmostPID: 1)
+        #expect(state.tick(now: released, optionDown: false, frontmostPID: 1) == .commit("a"))
+    }
+
+    // MARK: Pointer
+
+    private let slop = Design.Panel.pointerSlop
+
+    /// Five windows with "a" as the current one and "b" selected. The pointer rests at 0, 0.
+    private func shown() -> State {
+        var state = started(["a", "b", "c", "d", "e"], focused: "a")
+        #expect(state.tick(now: 0.2, optionDown: true, frontmostPID: 1) == .showPanel)
+        state.panelOpened(pointer: .zero)
+        return state
+    }
+
+    @Test func thePointerSelectsOnlyAfterItMovedFurtherThanTheSlop() {
+        var state = shown()
+        for x in [0, slop / 2, slop] {
+            let changed = state.point(at: 3, location: CGPoint(x: x, y: 0))
+            #expect(!changed)
+            #expect(selected(state) == "b")
+        }
+        let changed = state.point(at: 3, location: CGPoint(x: slop + 1, y: 0))
+        #expect(changed)
+        #expect(selected(state) == "d")
+        #expect(state.tick(now: 1, optionDown: false, frontmostPID: 1) == .commit("d"))
+    }
+
+    /// The slop is for starting. After it, each row reacts at once.
+    @Test func aMovingPointerSelectsEveryRowItReaches() {
+        var state = shown()
+        var visited: [String?] = []
+        for (step, row) in [2, 3, 4].enumerated() {
+            _ = state.point(at: row, location: CGPoint(x: slop + 1, y: CGFloat(step)))
+            visited.append(selected(state))
+        }
+        #expect(visited == ["c", "d", "e"])
+    }
+
+    @Test(arguments: [Direction.next, .previous])
+    func theKeysMoveOnFromThePointersRowAndWinUntilItMovesAgain(direction: Direction) {
+        var state = shown()
+        let resting = CGPoint(x: 0, y: 100)
+        _ = state.point(at: 2, location: resting)
+        state.move(direction)
+        let expected = direction == .next ? "d" : "b"
+        #expect(selected(state) == expected)
+
+        for y in [100, 100 + slop] {
+            let changed = state.point(at: 2, location: CGPoint(x: 0, y: y))
+            #expect(!changed)
+            #expect(selected(state) == expected)
+        }
+        let changed = state.point(at: 2, location: CGPoint(x: 0, y: 101 + slop))
+        #expect(changed)
+        #expect(selected(state) == "c")
+    }
+
+    @Test func scrollingUnderARestingPointerSelectsNothing() {
+        var state = shown()
+        _ = state.point(at: 2, location: CGPoint(x: 0, y: 100))
+        state.listScrolled()
+        let changed = state.point(at: 4, location: CGPoint(x: 0, y: 100 + slop))
+        #expect(!changed)
+        #expect(selected(state) == "c")
+        let moved = state.point(at: 4, location: CGPoint(x: 0, y: 101 + slop))
+        #expect(moved)
+        #expect(selected(state) == "e")
+    }
+
+    @Test func leavingTheRowsKeepsTheSelection() {
+        var state = shown()
+        _ = state.point(at: 3, location: CGPoint(x: 0, y: 100))
+        for row in [nil, -1, 5] {
+            let changed = state.point(at: row, location: CGPoint(x: 0, y: 300))
+            #expect(!changed)
+            #expect(selected(state) == "d")
+        }
+    }
+
+    /// The old panel can still be fading out under the pointer when the next switch starts.
+    @Test func thePointerCountsOnlyWhileThePanelIsShown() {
+        var state = shown()
+        _ = state.point(at: 3, location: CGPoint(x: 0, y: 100))
+        state.cancel()
+        let afterEnd = state.point(at: 2, location: CGPoint(x: 0, y: 200))
+        #expect(!afterEnd)
+
+        let began = state.begin(
+            pid: 1, windows: ["a", "b", "c"], focused: "a", direction: .next,
+            includeMinimised: true, now: 5, isMinimised: { _ in false })
+        #expect(began)
+        let beforeShown = state.point(at: 2, location: CGPoint(x: 0, y: 300))
+        #expect(!beforeShown)
+        #expect(selected(state) == "b")
     }
 
     // MARK: Lifecycle
@@ -122,12 +282,12 @@ struct SwitchStateTests {
 
     @Test func clickCommitsThatRowAndIgnoresInvalidRows() {
         var state = started(["a", "b", "c"], focused: "a")
-        #expect(state.choose(-1) == nil)
-        #expect(state.choose(3) == nil)
+        #expect(state.choose(-1) == .none)
+        #expect(state.choose(3) == .none)
         #expect(state.isActive)
-        #expect(state.choose(2) == "c")
+        #expect(state.choose(2) == .commit("c"))
         #expect(!state.isActive)
-        #expect(state.choose(0) == nil)
+        #expect(state.choose(0) == .none)
     }
 
     @Test func canStartAgainAfterEnding() {

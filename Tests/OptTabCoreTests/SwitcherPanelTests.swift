@@ -248,6 +248,60 @@ struct SwitcherPanelTests {
         #expect(clicked == [2])
     }
 
+    // MARK: Pointer
+
+    /// Sends the event that the panel's tracking area would send for `point`, in the panel.
+    private func movePointer(to point: NSPoint) throws {
+        let event = try #require(NSEvent.mouseEvent(
+            with: .mouseMoved, location: point, modifierFlags: .option, timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
+        panel.mouseMoved(with: event)
+    }
+
+    private func middle(of view: NSView) -> NSPoint {
+        let frame = view.convert(view.bounds, to: nil)
+        return NSPoint(x: frame.midX, y: frame.midY)
+    }
+
+    /// Without a tracking area that is always active, a panel that is never key hears of no movement.
+    @Test func thePanelTracksThePointerWithoutBeingActive() {
+        prepare(numbered(3))
+        let areas = ([panel.contentView].compactMap { $0 } + descendants(of: panel.contentView))
+            .flatMap(\.trackingAreas).filter { $0.owner === panel }
+        #expect(areas.count == 1)
+        #expect(areas.first?.options.isSuperset(of: [.activeAlways, .mouseMoved, .inVisibleRect]) == true)
+    }
+
+    @Test func thePointerIsReportedWithTheRowUnderIt() throws {
+        var rowsSeen: [Int?] = [], places: [NSPoint] = []
+        panel.onPointer = { rowsSeen.append($0); places.append($1) }
+        prepare(numbered(3))
+        let points = rows.map(middle) + [middle(of: try #require(gear)), NSPoint(x: 1, y: 1)]
+        for point in points { try movePointer(to: point) }
+        #expect(rowsSeen == [0, 1, 2, nil, nil])
+        #expect(places == points)
+    }
+
+    @Test func thePointerIsReportedWithTheRowAfterScrolling() throws {
+        var rowsSeen: [Int?] = []
+        panel.onPointer = { row, _ in rowsSeen.append(row) }
+        prepare(numbered(15), selected: 14)
+        try movePointer(to: middle(of: rows[14]))
+        // Hidden above the list, where the header is.
+        try movePointer(to: middle(of: rows[4]))
+        #expect(rowsSeen == [14, nil])
+    }
+
+    @Test func scrollingIsReported() {
+        var scrolls = 0
+        prepare(numbered(15), selected: 0)
+        panel.onScroll = { scrolls += 1 }
+        panel.select(1, animated: false)
+        #expect(scrolls == 0)
+        panel.select(14, animated: false)
+        #expect(scrolls > 0)
+    }
+
     @Test func theGearIsGreyLargeEnoughToPressAndCountsTheFirstClick() throws {
         prepare(numbered(3))
         let gear = try #require(gear)

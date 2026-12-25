@@ -37,6 +37,9 @@ enum Design {
             appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
                 ? NSColor(white: 1, alpha: 0.18) : NSColor(white: 0, alpha: 0.12)
         }
+        /// How far the pointer must move, in points, before it selects a row. A hand that only
+        /// touches the mouse, or a list that opens or scrolls under the pointer, must select nothing.
+        static let pointerSlop: CGFloat = 4
         /// Shares its centre with the corner of a row.
         static let radius = rowRadius + padding
         /// Longer lists scroll. The half row shows that there is more.

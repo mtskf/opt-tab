@@ -10,6 +10,7 @@ following the system language, with English for any other language.
 | Hold ⌥, press ⇥ | Show the windows; ⇥ again moves forward |
 | ⌥⇧⇥ | Move backward |
 | ↑ ↓, or ← → | Move the selection: ↑ and ← backward, ↓ and → forward |
+| Move the pointer onto a row | Select that window |
 | Release ⌥, or click | Switch to the window, restoring it if minimised |
 | Esc | Cancel |
 
@@ -18,6 +19,18 @@ with the current window first. In the panel, a bold title and a dot in the accen
 the current window and stay there while the selection moves. A Dock icon marks minimised windows. A
 title that is too long for its row is shortened in the middle. A long list scrolls to keep the
 selection in view.
+
+The pointer selects a row only after it has moved a few points, so the row that happens to be under it
+when the panel opens or the list scrolls is not selected. The last input wins: ⇥ and the arrow keys move
+on from the row that the pointer selected, and the pointer must move a few points again before it selects
+another. Moving it off the rows keeps the selection.
+
+With one window, the panel shows that window. Releasing ⌥, or a click, then changes nothing if you are
+already on it, and a quick tap does nothing. If you are in a dialog of the app that is not listed, they
+bring the window forward. If the only window is minimised, a quick tap restores it too.
+
+If OptTab itself is in front, for example just after you opened it, the first ⌥⇥ only brings back the app
+you came from, without the panel. This is the same with one window and with a quick tap.
 
 ## Menu and settings
 
@@ -31,8 +44,8 @@ while you hold ⌥. That cancels the switch and closes the panel, and you can th
 
 To bring a hidden icon back, open OptTab again from Finder or Spotlight while it is running. This turns
 the setting on again. The gear also leads to the setting, but only where the panel opens: not in an app
-whose only window is not minimised, for example, and not if the hotkeys could not be registered. The
-icon stays hidden when OptTab starts, so if it was not running, open it twice.
+without a window to list, for example, and not if the hotkeys could not be registered. The icon stays
+hidden when OptTab starts, so if it was not running, open it twice.
 
 ## Build
 
@@ -152,6 +165,8 @@ self-signed certificate should avoid this (not tested here):
 - Hotkeys are registered with the system, which reports only those combinations. Esc and the four
   arrow keys are registered only during a switch, and the Option key state is read only during a
   switch. There is no event tap and no keyboard monitoring.
+- The pointer's position is read once when the panel opens. After that, macOS reports its movement to
+  the panel only while it is over the panel. The mouse is not monitored elsewhere.
 - There is no network code, third-party code, shell execution or AppleScript.
 
 Check it yourself:
@@ -165,11 +180,12 @@ The last command should print nothing. The app is not sandboxed, and it is not n
 
 ## Manual tests
 
-Automated tests cover the selection logic, the panel's rows, header, gear, scrolling and size, the menu
-item for the icon, what opening OptTab again does, and restoring and raising the test app's windows.
-They do not cover the keys, the mouse and the system settings below. Items 1 to 4 and the long list in
-5 were checked once with test windows on macOS 27.3, in dark mode, but only the arrows went through the
-whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
+Automated tests cover the selection logic, including one window and the pointer, the panel's rows,
+header, gear, scrolling and size, the menu item for the icon, what opening OptTab again does, and
+restoring and raising the test app's windows. They do not cover the keys, the mouse and the system
+settings below. Items 1 to 4 and the long list in 5 were checked once with test windows on macOS 27.3,
+in dark mode, but only the arrows went through the whole list, not ⇥. The rest has not been tested
+yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
 
 1. Open 3 or more windows. Hold ⌥ and press ⇥ repeatedly: every window is reached, and it wraps.
    Repeat with ⇧, with ↑ and ↓, and with ← and →. No window changes until ⌥ is released.
@@ -177,8 +193,9 @@ whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome,
    to the new window.
 3. Minimise two windows and select one: only that one is restored, and typing goes to it.
 4. Press Esc, and separately click a row.
-5. With one window open, ⌥⇥ does nothing. With one minimised window, it is restored.
-   With more windows than fit in the list, move past both ends: the selected row stays in view.
+5. With more windows than fit in the list, move past both ends: the selected row stays in view.
+   With one minimised window and no other, tap ⌥⇥ quickly: it is restored. Minimise it again and hold ⌥:
+   the panel shows it, and releasing ⌥ restores it.
 6. Open the panel over a full screen app and on a second display.
 7. Quit the app, or close a window, while the panel is open: the panel goes away or the switch does
    nothing.
@@ -205,7 +222,10 @@ whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome,
 12. Turn on Launch at Login, then log out and in.
 13. With access and two or more Finder windows open, open OptTab again from Finder. Press ⌥⇥, then
     type: the text goes to the chosen Finder window. If OptTab was still in front, the first press only
-    brings Finder back, and the second one switches. Repeat with ⌥⇧⇥.
+    brings Finder back, and the second one switches. Repeat with ⌥⇧⇥. Repeat with one Finder window and a
+    quick tap: if OptTab was in front, Finder comes back and no panel shows. Then select a folder in a
+    list view and press ⌥→: Finder opens it with its subfolders, so OptTab no longer holds the arrow keys.
+    Hold ⌥ and press ⇥ again: the panel shows one row, and releasing ⌥ closes it.
 14. Open three windows in an app and minimise one. In that app, hold ⌥ and press ⇥, keep ⌥ down until
     the panel shows, then press Esc: all three windows are listed. Turn off Include Minimised Windows
     in the menu and do the same: only the other two are listed. Quit OptTab and open it again: the
@@ -220,12 +240,22 @@ whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome,
     and ⌥⇥ still works. Open OptTab again from Finder: the icon is back, the setting is checked, and no
     guide appears. Hide the icon, quit OptTab and open it: the icon stays hidden. Open it again: the
     icon is back. Hide it, remove the access and open OptTab again: the icon is back and the guide opens.
+17. With one window open, hold ⌥ and press ⇥: the panel shows one row with the dot and a bold title.
+    Release ⌥, and separately press Esc and click the row: the panel closes and nothing else changes.
+    Tap ⌥⇥ quickly: no panel flashes. In a dialog of the app that the panel does not list, do the first
+    step again: the row has no dot, and releasing ⌥ brings the window forward. Open the
+    panel again and click the gear: the menu opens.
+18. Put the pointer where a row will be and open the panel: that row is not selected. Touch the mouse
+    lightly: still nothing. Move it over the rows: the selection follows. Press ⇥ or an arrow key with
+    the pointer still: the selection moves on from that row and does not jump back. Move the pointer off
+    the panel: the selection stays. Release ⌥: it switches to the selected window, and typing goes there.
+    In a long list, scroll with the pointer still: the row that comes under it is not selected.
 
 If the keys do nothing, open the menu (if its icon is hidden, open OptTab again first): it says so if
 the hotkeys could not be registered. If it does not, watch the log below while pressing ⌥⇥ in an app:
 
-- A line with window counts: the key arrived and the windows were read. With one listed window there is
-  nothing to switch to, unless it is minimised and Include Minimised Windows is on.
+- A line with window counts: the key arrived and the windows were read. With no listed window, or only
+  minimised ones while Include Minimised Windows is off, no panel opens.
 - An error: the line names what failed, such as access or an Accessibility call.
 - Nothing: this alone does not show the cause. Try again with an app in front and no panel open. If
   there is still nothing, see Conflicts.

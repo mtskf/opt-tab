@@ -23,6 +23,13 @@ public struct SwitchState<Window: Equatable> {
     private var pid: pid_t = 0
     private var startedAt: TimeInterval = 0
     private var isShown = false
+    /// One window that is already open, so that there is nothing to switch to.
+    private var isSingleOpenWindow = false
+    /// Where the pointer was last seen, in the coordinates that the panel reports.
+    private var pointer = CGPoint.zero
+    /// Where the pointer was when the panel opened, the list scrolled or a key moved the selection. Nil
+    /// once it has moved away from there and selects rows.
+    private var pointerRest: CGPoint?
     private let showDelay: TimeInterval
 
     public var isActive: Bool { !windows.isEmpty }
@@ -32,24 +39,28 @@ public struct SwitchState<Window: Equatable> {
         self.showDelay = showDelay
     }
 
-    /// Starts a switch. Returns false, and stays inactive, when there is nothing to switch to.
+    /// Starts a switch. Returns false, and stays inactive, when there is no window to show.
+    /// `behind` is the main window while the user is on something that is not in the list, such as a
+    /// dialog. It counts as the current one, so that the switch goes past it, unless it is the only one:
+    /// then it is where the user can go.
     public mutating func begin(
-        pid: pid_t, windows live: [Window], focused: Window?, direction: Direction,
-        includeMinimised: Bool, now: TimeInterval, isMinimised: (Window) -> Bool
+        pid: pid_t, windows live: [Window], focused: Window?, behind: Window? = nil,
+        direction: Direction, includeMinimised: Bool, now: TimeInterval, isMinimised: (Window) -> Bool
     ) -> Bool {
         cancel()
         var candidates = includeMinimised ? live : live.filter { !isMinimised($0) }
-        if candidates.count == 1, !isMinimised(candidates[0]) { return false }
         guard !candidates.isEmpty else { return false }
+        isSingleOpenWindow = candidates.count == 1 && !isMinimised(candidates[0])
 
         // A minimised window is not the one the user is on, even if the app reports it.
-        if let focused, !isMinimised(focused), let index = candidates.firstIndex(of: focused) {
+        let current = focused ?? (candidates.count > 1 ? behind : nil)
+        if let current, !isMinimised(current), let index = candidates.firstIndex(of: current) {
             candidates.insert(candidates.remove(at: index), at: 0)
             hasCurrent = true
         }
         windows = candidates
         switch direction {
-        case .next: selectedIndex = hasCurrent ? 1 : 0
+        case .next: selectedIndex = hasCurrent && candidates.count > 1 ? 1 : 0
         case .previous: selectedIndex = candidates.count - 1
         }
         self.pid = pid
@@ -62,13 +73,45 @@ public struct SwitchState<Window: Equatable> {
         guard isActive else { return }
         let step = direction == .next ? 1 : windows.count - 1
         selectedIndex = (selectedIndex + step) % windows.count
+        // The last input wins: the row under a resting pointer does not take the selection back.
+        pointerRest = pointer
+    }
+
+    /// The row that happens to be under the pointer when the panel opens is not selected.
+    public mutating func panelOpened(pointer location: CGPoint) {
+        pointer = location
+        pointerRest = location
+    }
+
+    /// Neither is a row that scrolls under the pointer.
+    public mutating func listScrolled() {
+        pointerRest = pointer
+    }
+
+    /// The pointer was seen at `location`, over the row `index` or none. Returns whether that changed the
+    /// selection. Small movements of a resting pointer are ignored.
+    public mutating func point(at index: Int?, location: CGPoint) -> Bool {
+        guard isActive, isShown else { return false }
+        pointer = location
+        if let rest = pointerRest {
+            let distance = hypot(location.x - rest.x, location.y - rest.y)
+            guard distance > Design.Panel.pointerSlop else { return false }
+            pointerRest = nil
+        }
+        guard let index, windows.indices.contains(index), index != selectedIndex else { return false }
+        selectedIndex = index
+        return true
     }
 
     /// Selects a clicked window and ends the switch.
-    public mutating func choose(_ index: Int) -> Window? {
-        guard windows.indices.contains(index) else { return nil }
+    public mutating func choose(_ index: Int) -> Action {
+        guard windows.indices.contains(index) else { return .none }
         selectedIndex = index
-        return commit()
+        return end()
+    }
+
+    private mutating func end() -> Action {
+        commit().map(Action.commit) ?? .cancel
     }
 
     /// Ends the switch without changing the window. False if it had already ended, so that a second
@@ -79,10 +122,12 @@ public struct SwitchState<Window: Equatable> {
         return true
     }
 
-    /// Ends the switch and returns the selected window.
+    /// Ends the switch and returns the window to switch to. Nil if there is nothing to do: with one open
+    /// window, a quick tap changes nothing, and neither does choosing the window the user is on.
     public mutating func commit() -> Window? {
         guard isActive else { return nil }
         defer { cancel() }
+        if isSingleOpenWindow, !isShown || hasCurrent { return nil }
         return windows[selectedIndex]
     }
 
@@ -101,7 +146,7 @@ public struct SwitchState<Window: Equatable> {
             return .cancel
         }
         if !optionDown {
-            return commit().map(Action.commit) ?? .none
+            return end()
         }
         if !isShown, now - startedAt >= showDelay {
             isShown = true

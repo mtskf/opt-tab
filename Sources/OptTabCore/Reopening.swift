@@ -2,7 +2,7 @@
 public struct Reopening {
     public let opensGuide: Bool
     /// The way back to a hidden icon that always works: the gear needs a panel, and none opens
-    /// when there is nothing to switch to, without access, or if the hotkeys could not be registered.
+    /// when there is no window to list, without access, or if the hotkeys could not be registered.
     public let restoresIcon: Bool
 
     public init(hasAnyAccess: Bool, showsIcon: Bool) {

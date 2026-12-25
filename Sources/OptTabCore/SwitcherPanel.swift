@@ -51,6 +51,11 @@ public final class SwitcherPanel: NSPanel {
     }
 
     public var onClick: ((Int) -> Void)?
+    /// The pointer moved over the panel or left it. Gets the row under it, if any, and its place in the
+    /// panel. Whether that selects the row is not decided here.
+    public var onPointer: ((_ row: Int?, _ location: NSPoint) -> Void)?
+    /// The list scrolled, so that another row can be under the pointer.
+    public var onScroll: (() -> Void)?
     /// The gear was pressed. Gets the place for the top right corner of a menu, on the screen.
     public var onSettings: ((NSPoint) -> Void)?
     /// False as soon as the panel is dismissed, while it still fades out.
@@ -92,7 +97,36 @@ public final class SwitcherPanel: NSPanel {
             onSettings?(NSPoint(x: frame.maxX - Metrics.padding, y: button.minY))
         }
         [appIcon, appName, gear, scroll].forEach(content.addSubview)
+
+        // Reports the pointer only over this panel. Always active, because the panel is never key.
+        content.addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .mouseEnteredAndExited],
+            owner: self))
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(listScrolled), name: NSView.boundsDidChangeNotification,
+            object: scroll.contentView)
     }
+
+    @objc private func listScrolled() { onScroll?() }
+
+    public override func mouseEntered(with event: NSEvent) { reportPointer(event) }
+    public override func mouseMoved(with event: NSEvent) { reportPointer(event) }
+    public override func mouseExited(with event: NSEvent) { reportPointer(event) }
+
+    private func reportPointer(_ event: NSEvent) {
+        let location = event.locationInWindow
+        // Rows can also be scrolled out of sight, under the header.
+        let isOverList = scroll.bounds.contains(scroll.convert(location, from: nil))
+        let row = isOverList
+            ? rows.firstIndex { $0.bounds.contains($0.convert(location, from: nil)) } : nil
+        onPointer?(row, location)
+    }
+
+    /// The pointer's place on the screen. The tests replace it.
+    var mouseLocation: () -> NSPoint = { NSEvent.mouseLocation }
+    /// Where the pointer is now, in the panel's coordinates, also when it is outside.
+    public var pointerLocation: NSPoint { convertPoint(fromScreen: mouseLocation()) }
 
     public override var canBecomeKey: Bool { false }
     public override var canBecomeMain: Bool { false }

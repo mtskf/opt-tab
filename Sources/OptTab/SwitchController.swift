@@ -41,9 +41,14 @@ final class SwitchController {
         self.activate = activate
         hotkeys = makeHotkeys { [weak self] in self?.handle($0) }
         panel.onClick = { [weak self] index in
-            guard let self, let window = state.choose(index) else { return }
-            finish(activating: window)
+            guard let self else { return }
+            perform(state.choose(index))
         }
+        panel.onPointer = { [weak self] row, location in
+            guard let self, state.point(at: row, location: location) else { return }
+            panel.select(state.selectedIndex)
+        }
+        panel.onScroll = { [weak self] in self?.state.listScrolled() }
         panel.onSettings = { [weak self] corner in
             guard let self, state.openSettings() else { return }
             finish(activating: nil)
@@ -93,7 +98,7 @@ final class SwitchController {
             return false
         }
         let pid = app.processIdentifier
-        let windows: (all: [AppWindow], focused: AppWindow?)
+        let windows: (all: [AppWindow], focused: AppWindow?, behind: AppWindow?)
         do {
             windows = try accessibility.sync { try WindowCycler.windows(pid: pid) }
         } catch WindowCycler.ReadError.notAllowed {
@@ -105,8 +110,8 @@ final class SwitchController {
         }
         appAnswered(app)
         return state.begin(
-            pid: pid, windows: windows.all, focused: windows.focused, direction: direction,
-            includeMinimised: SettingsStore.includeMinimised,
+            pid: pid, windows: windows.all, focused: windows.focused, behind: windows.behind,
+            direction: direction, includeMinimised: SettingsStore.includeMinimised,
             now: ProcessInfo.processInfo.systemUptime, isMinimised: \.isMinimised)
     }
 
@@ -135,11 +140,17 @@ final class SwitchController {
         self.timer = timer
     }
 
-    func tick() {
-        let action = state.tick(
-            now: ProcessInfo.processInfo.systemUptime,
-            optionDown: CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate),
-            frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+    /// The defaults read the system. The tests pass their own values.
+    func tick(
+        optionDown: Bool = CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate),
+        frontmostPID: pid_t? = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    ) {
+        perform(state.tick(
+            now: ProcessInfo.processInfo.systemUptime, optionDown: optionDown,
+            frontmostPID: frontmostPID))
+    }
+
+    private func perform(_ action: SwitchState<AppWindow>.Action) {
         switch action {
         case .none: break
         case .showPanel: showPanel()
@@ -151,11 +162,17 @@ final class SwitchController {
     private func showPanel() {
         guard let screen = NSScreen.main else { return }
         let app = NSWorkspace.shared.frontmostApplication
-        let titles = WindowCycler.titles(of: state.windows)
+        openPanel(
+            titles: WindowCycler.titles(of: state.windows), appName: app?.localizedName ?? "",
+            icon: app?.icon, on: screen.visibleFrame)
+    }
+
+    /// Not private, so that the tests can open the panel without reading another app's titles.
+    func openPanel(titles: [String], appName: String, icon: NSImage?, on screen: NSRect) {
         panel.prepare(
             windows: SwitcherPanel.Window.list(of: state, titles: titles, isMinimised: \.isMinimised),
-            appName: app?.localizedName ?? "", icon: app?.icon,
-            selected: state.selectedIndex, on: screen.visibleFrame)
+            appName: appName, icon: icon, selected: state.selectedIndex, on: screen)
+        state.panelOpened(pointer: panel.pointerLocation)
         panel.present()
     }
 

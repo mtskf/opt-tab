@@ -112,7 +112,8 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
         let began = selection.begin(
             pid: pid, windows: read.all, focused: read.focused, direction: .next,
             includeMinimised: true, now: 0, isMinimised: \.isMinimised)
-        check("one window is a no-op", read.all.count == 1 && !began, "\(read.all.count) listed")
+        check("one window can be shown", read.all.count == 1 && began, "\(read.all.count) listed")
+        check("a quick tap with one window is a no-op", selection.commit() == nil)
     }
 
     try? input.fileHandleForWriting.close()
