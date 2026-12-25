@@ -1,0 +1,31 @@
+#!/bin/bash
+# Builds build/OptTab.app. Set CODESIGN_IDENTITY to sign with a certificate; default is ad hoc.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+app="build/OptTab.app"
+swift build -c release --product OptTab
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS"
+cp "$(swift build -c release --show-bin-path)/OptTab" "$app/Contents/MacOS/OptTab"
+cat > "$app/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key><string>OptTab</string>
+    <key>CFBundleIdentifier</key><string>local.opttab</string>
+    <key>CFBundleName</key><string>OptTab</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSUIElement</key><true/>
+</dict>
+</plist>
+PLIST
+
+# Hardened runtime, no entitlements.
+codesign --force --options runtime --sign "${CODESIGN_IDENTITY:--}" "$app"
+codesign --verify --strict --verbose=2 "$app"
+echo "Built $PWD/$app"

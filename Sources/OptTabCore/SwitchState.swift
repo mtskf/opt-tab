@@ -4,7 +4,7 @@ public enum Direction {
     case next, previous
 }
 
-/// Pure state of one window switch: a frozen window list and the selected row.
+/// Pure state of one window switch: a frozen window list and the selected window.
 ///
 /// The list is read once when the switch starts, because the live accessibility order
 /// follows focus and would shift under the selection.
@@ -63,7 +63,7 @@ public struct SwitchState<Window: Equatable> {
         selectedIndex = (selectedIndex + step) % windows.count
     }
 
-    /// Selects a clicked row and ends the switch.
+    /// Selects a clicked window and ends the switch.
     public mutating func choose(_ index: Int) -> Window? {
         guard windows.indices.contains(index) else { return nil }
         selectedIndex = index

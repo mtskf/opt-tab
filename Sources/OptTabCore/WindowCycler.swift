@@ -17,8 +17,9 @@ public enum WindowCycler {
     private static let log = Logger(subsystem: "local.opttab", category: "windows")
 
     /// Limits every Accessibility call in this process, so a hung app cannot freeze it.
+    /// Long enough for an app to answer while its window animates out of the Dock.
     public static func setMessagingTimeout() {
-        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
     }
 
     /// The app's standard windows, and the one the user is on. Nil if the app cannot be read.

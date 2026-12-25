@@ -15,8 +15,8 @@ final class SwitchController {
 
     init() {
         hotkeys = HotkeyManager { [weak self] in self?.handle($0) }
-        panel.onClick = { [weak self] row in
-            guard let self, let window = state.choose(row) else { return }
+        panel.onClick = { [weak self] index in
+            guard let self, let window = state.choose(index) else { return }
             finish(activating: window)
         }
     }
@@ -38,8 +38,8 @@ final class SwitchController {
                 startTimer()
                 tick()
             }
-        case .up: move(.previous)
-        case .down: move(.next)
+        case .left: move(.previous)
+        case .right: move(.next)
         case .cancel:
             state.cancel()
             finish(activating: nil)
@@ -91,7 +91,7 @@ final class SwitchController {
     private func showPanel() {
         guard let screen = NSScreen.main else { return }
         panel.prepare(
-            rows: state.windows.map {
+            windows: state.windows.map {
                 .init(title: WindowCycler.title(of: $0), isMinimised: $0.isMinimised)
             },
             icon: NSWorkspace.shared.frontmostApplication?.icon,

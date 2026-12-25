@@ -6,7 +6,7 @@ import os
 @MainActor
 final class HotkeyManager {
     enum Action: UInt32 {
-        case next, previous, up, down, cancel
+        case next, previous, left, right, cancel
     }
 
     private struct Hotkey {
@@ -22,8 +22,8 @@ final class HotkeyManager {
     /// Option is held during a switch, and Shift may be, so both are part of the combination.
     private static let panelKeys = [optionKey, optionKey | shiftKey].flatMap { modifiers in
         [
-            Hotkey(action: .up, keyCode: kVK_UpArrow, modifiers: modifiers),
-            Hotkey(action: .down, keyCode: kVK_DownArrow, modifiers: modifiers),
+            Hotkey(action: .left, keyCode: kVK_LeftArrow, modifiers: modifiers),
+            Hotkey(action: .right, keyCode: kVK_RightArrow, modifiers: modifiers),
             Hotkey(action: .cancel, keyCode: kVK_Escape, modifiers: modifiers),
         ]
     }
