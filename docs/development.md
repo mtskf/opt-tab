@@ -1,0 +1,136 @@
+# Development
+
+[README](../README.md#install) has the build requirements and the build command. This page has the tests,
+signing and logs. [How it works](how-it-works.md) explains the behaviour.
+
+## Tests
+
+    swift test                    # unit tests
+    swift run LiveTest            # drives the core against its own small test windows
+
+`LiveTest` needs the Accessibility permission for the terminal it runs in. It is a developer tool
+and is not part of the app. It also has:
+
+    swift run LiveTest --full-screen                  # switch to and from a full screen test window
+    swift run LiveTest --render <folder> Resources    # draw the panel and guide with made-up titles
+    swift run LiveTest --strings build/OptTab.app     # check the languages and icon in a built app
+
+The full screen test takes over the screen for about 20 seconds.
+
+Rendering also checks that the panel follows a light or dark mode change and looks different in the
+two modes, that VoiceOver gets the panel's texts in both languages, that the guide's headline, message
+and main button are translated, that no text of the guide is cut off or covered, and that its text and
+main button stay in place from slide to slide. It fails if an image cannot be drawn. Glass is drawn as
+a flat fill in these images, so they do not show how translucent the panel is on screen.
+
+The linker may warn about missing search paths under `/Library/Developer/CommandLineTools/Developer`.
+This package does not set those paths.
+
+## Signing with a certificate
+
+The default signature is ad hoc. macOS then usually ties the permission to that exact build, so
+expect to grant it again after each rebuild: remove the old entry from the list first. A
+self-signed certificate should avoid this (not tested here):
+
+1. In Keychain Access, choose Certificate Assistant > Create a Certificate.
+2. Enter a name, for example `OptTab Local`; Identity Type: Self-Signed Root; Certificate Type:
+   Code Signing.
+3. Build with `CODESIGN_IDENTITY="OptTab Local" scripts/build-app.sh`.
+
+## Logs
+
+    log stream --level info --predicate 'subsystem == "local.opttab"'
+
+Logs contain process ids, window counts and error codes, but no window titles.
+
+## If the keys do nothing
+
+Open the menu (if its icon is hidden, open OptTab again first): it says so if the hotkeys could not be
+registered. If it does not, watch the [log](#logs) while pressing ⌥⇥ in an app:
+
+- A line with window counts: the key arrived and the windows were read. With no listed window, or only
+  minimised ones while Include Minimised Windows is off, no panel opens.
+- An error: the line names what failed, such as access or an Accessibility call.
+- Nothing: this alone does not show the cause. Try again with an app in front and no panel open. If
+  there is still nothing, see [Conflicts](../README.md#conflicts).
+
+## Manual tests
+
+Automated tests cover the selection logic, including one window and the pointer, which windows of other
+Spaces are listed, with a stand-in app, the panel's rows, header, gear, scrolling and size, the menu
+item for the icon, what opening OptTab again does, and restoring and raising the test app's windows.
+They do not cover the keys, the mouse and the system settings below. Items 1 to 4 and the long list in 5
+were checked once with test windows on macOS 27.3, in dark mode, but only the arrows went through the
+whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
+
+1. Open 3 or more windows. Hold ⌥ and press ⇥ repeatedly: every window is reached, and it wraps.
+   Repeat with ⇧, with ↑ and ↓, and with ← and →. No window changes until ⌥ is released.
+2. Tap ⌥⇥ quickly: it switches to another window and the panel does not flash. Type: the text goes
+   to the new window.
+3. Minimise two windows and select one: only that one is restored, and typing goes to it.
+4. Press Esc, and separately click a row.
+5. With more windows than fit in the list, move past both ends: the selected row stays in view.
+   With one minimised window and no other, tap ⌥⇥ quickly: it is restored. Minimise it again and hold ⌥:
+   the panel shows it, and releasing ⌥ restores it.
+6. Open the panel over a full screen app and on a second display. Then, in Chrome, Finder and VS Code, put
+   one window in full screen and leave two on the desktop. Start OptTab, and press ⌥⇥ on the desktop: all
+   three are listed, none twice. The full screen one can lack its arrows. Select it with the panel: the
+   Space changes, and typing goes there. Press ⌥⇥ there, and go back to a desktop window in the same way.
+   Hold ⌥ and press ⇥ again: the full screen one now has the arrows, and VoiceOver reads it as full screen.
+   Close one of the desktop windows: a quick tap now goes to the full screen window, and another one back.
+   Repeat with a window on another desktop instead of full screen.
+7. Quit the app, or close a window, while the panel is open: the panel goes away or the switch does
+   nothing.
+8. Switch between light and dark mode while OptTab runs: the panel follows.
+9. Open OptTab without any access: the guide appears at the side of the screen, above other windows, and
+   System Settings does not open by itself. Go through the slides and back. Drag the guide by its
+   background. Hold ⌥ and press ⇥: OptTab stays in the background. Choose Open System Settings: the
+   settings can now cover the guide. Follow the steps: OptTab can be added, the guide returns to the
+   top, says that OptTab is ready, and closes after about 2 seconds.
+   Check that the drawn steps match the real settings, and whether the button that allows OptTab
+   stays disabled until everything is set to OK.
+   Allow only some apps, then press ⌥⇥ in another one: the guide names that app, and Close leaves
+   OptTab running. Open it again and add the app: the guide says ready and closes.
+   Remove the access: ⌥⇥ opens the guide again. Quit OptTab on each slide quits without a question.
+   With access, open OptTab again from Finder: no guide appears. Choose OptTab Guide… in the menu: two
+   slides, which stay open until you close them, with a button or Esc.
+   Click the guide, then switch with ⌥⇥: the panel is above the guide, and typing goes to the chosen
+   window, not to the guide.
+10. Turn on Reduce Motion, Reduce Transparency and Increase Contrast in turn, and check the panel and
+    the guide.
+11. Use every page of the guide with the keyboard only (⇥, Space, Return, Esc), with Keyboard
+    Navigation off in System Settings, and with VoiceOver: it reads each new page, and that OptTab is
+    ready.
+12. Turn on Launch at Login, then log out and in.
+13. With access and two or more Finder windows open, open OptTab again from Finder. Press ⌥⇥, then
+    type: the text goes to the chosen Finder window. If OptTab was still in front, the first press only
+    brings Finder back, and the second one switches. Repeat with ⌥⇧⇥. Repeat with one Finder window and a
+    quick tap: if OptTab was in front, Finder comes back and no panel shows. Then select a folder in a
+    list view and press ⌥→: Finder opens it with its subfolders, so OptTab no longer holds the arrow keys.
+    Hold ⌥ and press ⇥ again: the panel shows one row, and releasing ⌥ closes it.
+14. Open three windows in an app and minimise one. In that app, hold ⌥ and press ⇥, keep ⌥ down until
+    the panel shows, then press Esc: all three windows are listed. Turn off Include Minimised Windows
+    in the menu and do the same: only the other two are listed. Quit OptTab and open it again: the
+    menu item is still unchecked, and the app's panel still lists two. Turn the setting on again: all
+    three are listed, with the minimised one last. Press Esc, then tap ⌥⇥ quickly: it switches to the
+    other open window, and the minimised one stays in the Dock. Hold ⌥ and press ⇧⇥: the panel opens
+    with the minimised one selected. Press Esc.
+15. Hold ⌥, press ⇥ and click the gear: the panel closes, the menu opens in its place, and the app in
+    front stays in front. Release ⌥: the menu stays open and no window changes. Choose an item, and
+    separately close the menu with Esc and with a click elsewhere. Then type: the text goes to the same
+    window as before. Repeat with a long click on the gear, on a second display, and with VoiceOver,
+    which reads the gear as Settings.
+16. Turn off Show Icon in Menu Bar, once from the menu bar and once from the gear: the icon goes away
+    and ⌥⇥ still works. Open OptTab again from Finder: the icon is back, the setting is checked, and no
+    guide appears. Hide the icon, quit OptTab and open it: the icon stays hidden. Open it again: the
+    icon is back. Hide it, remove the access and open OptTab again: the icon is back and the guide opens.
+17. With one window open, hold ⌥ and press ⇥: the panel shows one row with the dot and a bold title.
+    Release ⌥, and separately press Esc and click the row: the panel closes and nothing else changes.
+    Tap ⌥⇥ quickly: no panel flashes. In a dialog of the app that the panel does not list, do the first
+    step again: the row has no dot, and releasing ⌥ brings the window forward. Open the
+    panel again and click the gear: the menu opens.
+18. Put the pointer where a row will be and open the panel: that row is not selected. Touch the mouse
+    lightly: still nothing. Move it over the rows: the selection follows. Press ⇥ or an arrow key with
+    the pointer still: the selection moves on from that row and does not jump back. Move the pointer off
+    the panel: the selection stays. Release ⌥: it switches to the selected window, and typing goes there.
+    In a long list, scroll with the pointer still: the row that comes under it is not selected.
