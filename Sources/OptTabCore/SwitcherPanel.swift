@@ -6,7 +6,7 @@ import AppKit
 public final class SwitcherPanel: NSPanel {
     public struct Window {
         let title: String
-        /// Follows the title and stays whole when the title is too long.
+        /// Follows the title and stays whole when the title is too long, unless it does not fit the row by itself.
         let ending: String
         let isMinimised: Bool
         let isFullScreen: Bool

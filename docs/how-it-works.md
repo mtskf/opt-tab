@@ -23,15 +23,18 @@ The rows leave out what would only repeat, because the app's name is already at 
 - The app's name at the end of a title, with its version: `Notes - Obsidian 1.16.2` becomes `Notes`. It must
   be the exact name, after a hyphen or dash with spaces around it.
 - The app's name and an em dash at the start: `cmux — opt-tab` becomes `opt-tab`.
-- In Chrome, Edge, Chromium and Brave, a profile after the browser's name, if all windows have the same one.
-  Otherwise it stays, to tell them apart: `Page – Anna`. A window without a profile counts as different.
-- In Safari, a profile at the start, such as `Personal — `, if there are at least two windows and all have the
-  same one. With a single window it could be a part of the page's name.
+- In Chrome and Edge, a profile after the browser's name, if all windows have the same one. Otherwise it stays,
+  to tell them apart: `Page – Anna`. A window that has the browser's name but no profile counts as different.
+  One without the browser's name does not count, because its profile is unknown. This is usual for a window that
+  OptTab knows only from the [Window menu](#windows-on-other-spaces).
+- In Safari, a profile at the start, such as `Personal — `, if at least two titles could be read and all of them
+  have the same one. With a single title it could be a part of the page's name.
 
 Marks such as `(Incognito)` and `(Guest)` stay, and so does a title that would have nothing left.
 
-A title that is too long for its row is cut at its end. A mark or profile after it stays whole. So long titles
-that start alike can look the same, and a project's name at the end can be out of sight.
+A title that is too long for its row is cut at its end. A mark or profile after it stays whole, unless it
+is longer than the row by itself. So long titles that start alike can look the same, and a project's name at
+the end can be out of sight.
 
 ### Pointer
 

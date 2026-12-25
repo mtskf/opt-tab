@@ -61,6 +61,25 @@ struct ShortTitleTests {
         #expect(chrome("a - Google Chrome - Anna") == ["a"])
     }
 
+    @Test func theSameProfileAfterAnotherDashIsStillTheSame() {
+        #expect(chrome("a - Google Chrome – Anna", "b - Google Chrome - Anna") == ["a", "b"])
+    }
+
+    @Test(arguments: [
+        "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev", "com.google.Chrome.canary",
+        "com.microsoft.edgemac", "com.microsoft.edgemac.Beta", "com.microsoft.edgemac.Dev",
+        "com.microsoft.edgemac.Canary",
+    ])
+    func everyReleaseChannelHasProfiles(bundleID: String) {
+        #expect(short(["a - Browser – Anna"], "Browser", bundleID) == ["a"])
+    }
+
+    /// The last one is a web app that Chrome installed.
+    @Test(arguments: [nil, "com.apple.Safari", "com.google.Chrome.app.abc"])
+    func otherAppsHaveNoProfileAfterTheirName(bundleID: String?) {
+        #expect(short(["a - Browser – Anna"], "Browser", bundleID) == ["a - Browser – Anna"])
+    }
+
     @Test func differentProfilesStay() {
         #expect(chrome("a - Google Chrome – Anna", "b - Google Chrome – Person 1")
             == ["a – Anna", "b – Person 1"])
@@ -68,13 +87,17 @@ struct ShortTitleTests {
             == ["a", "b - Profile 2"])
     }
 
-    @Test(arguments: ["b - Google Chrome", "b - Google Chrome (Incognito)", "DevTools - example.com"])
+    @Test(arguments: ["b - Google Chrome", "b - Google Chrome (Incognito)"])
     func aProfileStaysNextToAWindowWithoutOne(other: String) {
         #expect(chrome("a - Google Chrome – Anna", other)[0] == "a – Anna")
     }
 
-    @Test func aTitleThatCouldNotBeReadDoesNotCountAsAnotherProfile() {
-        #expect(chrome("a - Google Chrome – Anna", "") == ["a", ""])
+    /// One that could not be read, and one from the Window menu, where Chrome names neither itself nor the profile.
+    @Test(arguments: ["", "Mail"])
+    func anUnknownProfileDoesNotCountAsAnotherOne(other: String) {
+        #expect(chrome("a - Google Chrome – Anna", other) == ["a", other])
+        #expect(chrome("a - Google Chrome – Anna", other, "b - Google Chrome – Work")
+            == ["a – Anna", other, "b – Work"])
     }
 
     /// The Japanese ones are among Chrome's texts, but were not seen in a window.

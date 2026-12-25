@@ -6,7 +6,7 @@ import RegexBuilder
 public struct ShortTitle: Equatable {
     public var page: String
     /// What tells more about the window than its page, such as " (Incognito)" or " – Anna". A long page is
-    /// cut before it.
+    /// cut before it, and this is cut only if it is longer than the row.
     public var ending: String
 
     public init(page: String, ending: String = "") {
@@ -20,7 +20,7 @@ public struct ShortTitle: Equatable {
     private static let chromiumBrowsers: Set = [
         "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev", "com.google.Chrome.canary",
         "com.microsoft.edgemac", "com.microsoft.edgemac.Beta", "com.microsoft.edgemac.Dev",
-        "com.microsoft.edgemac.Canary", "org.chromium.Chromium", "com.brave.Browser",
+        "com.microsoft.edgemac.Canary",
     ]
 
     /// One for each title, in the same order. A title that could not be read is empty and stays so.
@@ -41,8 +41,9 @@ public struct ShortTitle: Equatable {
 
     private static func chromiumList(of titles: [String], appName: String) -> [ShortTitle] {
         let parts = titles.map { split($0, at: appName) }
-        // A window without a profile, or without the app's name, also makes the others worth telling apart.
-        let profiles = Set(zip(titles, parts).filter { !$0.0.isEmpty }.map { $0.1?.profile ?? "" })
+        // Compared without the separator. A window that names the browser but no profile also makes the others
+        // worth telling apart. But without the browser's name, as in the Window menu, the profile is unknown.
+        let profiles = Set(parts.compactMap { $0?.profile.dropFirst(" – ".count) })
         return zip(titles, parts).map { title, parts in
             guard let parts else { return ShortTitle(page: withoutNameAtStart(title, appName)) }
             return ShortTitle(page: parts.page, ending: parts.mark + (profiles.count > 1 ? parts.profile : ""))
