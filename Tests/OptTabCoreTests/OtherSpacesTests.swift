@@ -399,6 +399,17 @@ struct OtherSpacesTests {
         #expect(app.requests.count < 60)
     }
 
+    /// The menu may have had a window of another Space, so the app cannot be said to have none.
+    @Test(arguments: [(0, true), (0.01, false)] as [(TimeInterval, Bool)])
+    func aReadThatGaveUpOnTheMenuIsIncomplete(delay: TimeInterval, isComplete: Bool) throws {
+        let app = app([], here: [], focused: nil, menu: (1...500).map { "!Command \($0)" })
+        app.delay = delay
+        var seen: [AXUIElement] = []
+        let read = try WindowCycler.windows(pid: 1, seen: &seen, reader: app.reader)
+        #expect(read.all.isEmpty)
+        #expect(read.isComplete == isComplete)
+    }
+
     /// The limit also counts for menus without items, and for an answer to the last question that comes too late.
     @Test(arguments: [[], ["✓a", "b"]])
     func aMenuThatIsReadTooLateIsNotUsed(menu: [String]) throws {

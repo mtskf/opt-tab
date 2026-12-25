@@ -44,7 +44,7 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
     let pid = fixture.processIdentifier
 
     var seen: [AXUIElement] = []
-    func read() throws -> (all: [AppWindow], focused: AppWindow?, behind: AppWindow?) {
+    func read() throws -> WindowCycler.Reading {
         try WindowCycler.windows(pid: pid, seen: &seen)
     }
     /// Title to minimised state, for standard windows only.

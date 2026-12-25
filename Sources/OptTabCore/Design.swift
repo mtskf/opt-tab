@@ -45,6 +45,8 @@ enum Design {
         static let radius = rowRadius + padding
         /// Longer lists scroll. The half row shows that there is more.
         static let maximumRows: CGFloat = 9.5
+        /// Seconds. A quick tap also shows that there is no window, for long enough to read it.
+        static let noWindowsDuration: TimeInterval = 1
 
         /// Height of the visible part of the list.
         static func listHeight(rows: Int, available: CGFloat) -> CGFloat {

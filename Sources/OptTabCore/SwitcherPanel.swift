@@ -77,6 +77,8 @@ public final class SwitcherPanel: NSPanel {
     private let appName = NSTextField.label(size: Metrics.headerTextSize)
     private let gear = GearView()
     private var rows: [RowView] = []
+    /// In the place of the rows when there is no window.
+    private let message = NSTextField.label(L10n.text("No open windows"), size: Metrics.titleSize)
 
     public init() {
         super.init(
@@ -139,13 +141,13 @@ public final class SwitcherPanel: NSPanel {
     public override var canBecomeKey: Bool { false }
     public override var canBecomeMain: Bool { false }
 
-    /// Fills and positions the panel without showing it.
+    /// Fills and positions the panel without showing it. Without windows, it says that there are none.
     public func prepare(
         windows: [Window], appName name: String, icon: NSImage?, selected: Int, on screen: NSRect
     ) {
         let listTop = Metrics.padding + Metrics.headerHeight + Metrics.headerGap
         let listHeight = Metrics.listHeight(
-            rows: windows.count,
+            rows: max(windows.count, 1),
             available: screen.height - 2 * Metrics.screenMargin - listTop - Metrics.padding)
         let size = NSSize(
             width: min(Metrics.width, screen.width - 2 * Metrics.screenMargin),
@@ -166,7 +168,7 @@ public final class SwitcherPanel: NSPanel {
         scroll.frame = NSRect(
             x: Metrics.padding, y: listTop, width: rowSize.width, height: listHeight)
         scroll.documentView?.frame = NSRect(
-            x: 0, y: 0, width: rowSize.width, height: rowSize.height * CGFloat(windows.count))
+            x: 0, y: 0, width: rowSize.width, height: rowSize.height * CGFloat(max(windows.count, 1)))
         scroll.contentView.scroll(to: .zero)
 
         removeRows()
@@ -178,6 +180,13 @@ public final class SwitcherPanel: NSPanel {
             scroll.documentView?.addSubview(view)
             return view
         }
+        if windows.isEmpty {
+            scroll.documentView?.addSubview(message)
+            message.placeVertically(
+                in: NSRect(origin: .zero, size: rowSize), x: Metrics.rowInset,
+                width: rowSize.width - 2 * Metrics.rowInset)
+        }
+        highlight.isHidden = windows.isEmpty
         // Increase Contrast may have changed since the panel was last open.
         highlight.needsDisplay = true
         select(selected, animated: false)
@@ -248,6 +257,7 @@ public final class SwitcherPanel: NSPanel {
     private func removeRows() {
         rows.forEach { $0.removeFromSuperview() }
         rows = []
+        message.removeFromSuperview()
     }
 
     /// The system material: Liquid Glass where macOS has it, otherwise the older blur.

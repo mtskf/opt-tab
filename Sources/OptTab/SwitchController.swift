@@ -7,7 +7,7 @@ import os
 final class SwitchController {
     typealias ReadWindows = (
         pid_t, _ seen: inout [AXUIElement]
-    ) throws -> (all: [AppWindow], focused: AppWindow?, behind: AppWindow?)
+    ) throws -> WindowCycler.Reading
 
     private let log = Logger(subsystem: "local.opttab", category: "switch")
     // Not private, so that the tests can start a switch without another app's windows.
@@ -131,7 +131,8 @@ final class SwitchController {
         seenWindows[pid] = seen
         return state.begin(
             pid: pid, windows: windows.all, focused: windows.focused, behind: windows.behind,
-            direction: direction, includeMinimised: SettingsStore.includeMinimised, now: startedAt,
+            isComplete: windows.isComplete, direction: direction,
+            includeMinimised: SettingsStore.includeMinimised, now: startedAt,
             isMinimised: \.isMinimised, isFullScreen: \.isFullScreen, isOnOtherSpace: \.isOnOtherSpace)
     }
 

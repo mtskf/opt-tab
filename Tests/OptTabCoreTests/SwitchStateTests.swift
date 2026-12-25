@@ -9,11 +9,11 @@ struct SwitchStateTests {
     private func started(
         _ windows: [String], focused: String?, _ direction: Direction = .next,
         minimised: Set<String> = [], fullScreen: Set<String> = [], otherSpace: Set<String> = [],
-        include: Bool = true
+        include: Bool = true, isComplete: Bool = true
     ) -> State {
         var state = State(showDelay: 0.15)
         let began = state.begin(
-            pid: 1, windows: windows, focused: focused, direction: direction,
+            pid: 1, windows: windows, focused: focused, isComplete: isComplete, direction: direction,
             includeMinimised: include, now: 0, isMinimised: minimised.contains,
             isFullScreen: fullScreen.contains, isOnOtherSpace: otherSpace.contains)
         #expect(began == state.isActive)
@@ -74,11 +74,6 @@ struct SwitchStateTests {
         visited = []
         for _ in 0..<3 { state.move(.previous); visited.append(selected(state)) }
         #expect(visited == ["a", "c", "b"])
-    }
-
-    @Test func nothingToSwitchTo() {
-        #expect(!started([], focused: nil).isActive)
-        #expect(!started(["a"], focused: nil, minimised: ["a"], include: false).isActive)
     }
 
     @Test func onlyMinimisedWindowIsSelected() {
@@ -207,6 +202,105 @@ struct SwitchStateTests {
         var state = started(["a"], focused: "a", minimised: ["a"])
         _ = state.tick(now: released - 0.01, optionDown: true, frontmostPID: 1)
         #expect(state.tick(now: released, optionDown: false, frontmostPID: 1) == .commit("a"))
+    }
+
+    // MARK: No window
+
+    private let messageTime = Design.Panel.noWindowsDuration
+
+    /// Said at once: a quick tap shows it too, so there is no flash to avoid.
+    @Test func withoutWindowsThePanelOpensAtOnceAndClosesOnRelease() {
+        var state = started([], focused: nil)
+        #expect(state.tick(now: 0, optionDown: true, frontmostPID: 1) == .showPanel)
+        #expect(state.tick(now: messageTime + 1, optionDown: true, frontmostPID: 1) == .none)
+        #expect(state.isActive)
+        #expect(state.tick(now: messageTime + 1.1, optionDown: false, frontmostPID: 1) == .cancel)
+        #expect(!state.isActive)
+        #expect(state.tick(now: messageTime + 1.2, optionDown: false, frontmostPID: 1) == .none)
+    }
+
+    /// The time counts from when the panel opened, which can be long after the key press in a slow app.
+    @Test(arguments: [0, 3] as [TimeInterval])
+    func aQuickTapWithoutWindowsShowsThePanelLongEnoughToRead(opened: TimeInterval) {
+        var state = started([], focused: nil)
+        #expect(state.tick(now: opened, optionDown: false, frontmostPID: 1) == .showPanel)
+        #expect(state.tick(now: opened + messageTime - 0.01, optionDown: false, frontmostPID: 1) == .none)
+        #expect(state.isActive)
+        #expect(state.tick(now: opened + messageTime, optionDown: false, frontmostPID: 1) == .cancel)
+        #expect(!state.isActive)
+    }
+
+    @Test(arguments: [Direction.next, .previous])
+    func pressingAgainWithoutWindowsKeepsTheSamePanel(direction: Direction) {
+        var state = started([], focused: nil, direction)
+        #expect(state.tick(now: 0, optionDown: false, frontmostPID: 1) == .showPanel)
+        state.move(direction)
+        #expect(state.isActive)
+        #expect(state.tick(now: 0.5, optionDown: true, frontmostPID: 1) == .none)
+        #expect(state.tick(now: messageTime + 1, optionDown: true, frontmostPID: 1) == .none)
+        #expect(state.tick(now: messageTime + 2, optionDown: false, frontmostPID: 1) == .cancel)
+    }
+
+    @Test func escapeEndsTheMessageAtOnce() {
+        var state = started([], focused: nil)
+        #expect(state.tick(now: 0, optionDown: false, frontmostPID: 1) == .showPanel)
+        state.cancel()
+        #expect(!state.isActive)
+        #expect(state.tick(now: 0.1, optionDown: false, frontmostPID: 1) == .none)
+    }
+
+    @Test(arguments: [true, false], [nil, 2] as [pid_t?])
+    func anotherAppInFrontEndsTheMessageAtOnce(optionDown: Bool, frontmost: pid_t?) {
+        var state = started([], focused: nil)
+        #expect(state.tick(now: 0, optionDown: optionDown, frontmostPID: 1) == .showPanel)
+        #expect(state.tick(now: 0.1, optionDown: optionDown, frontmostPID: frontmost) == .cancel)
+        #expect(!state.isActive)
+    }
+
+    @Test func nothingCanBeChosenWithoutWindows() {
+        var state = started([], focused: nil)
+        #expect(state.tick(now: 0, optionDown: true, frontmostPID: 1) == .showPanel)
+        state.panelOpened(pointer: .zero)
+        let changed = state.point(at: 0, location: CGPoint(x: 0, y: 100))
+        #expect(!changed)
+        #expect(state.choose(0) == .none)
+        #expect(state.isActive)
+        #expect(!state.hasCurrent)
+        #expect(state.commit() == nil)
+        #expect(!state.isActive)
+    }
+
+    @Test func theGearWorksWithoutWindows() {
+        var state = started([], focused: nil)
+        #expect(state.tick(now: 0, optionDown: true, frontmostPID: 1) == .showPanel)
+        let opened = [state.openSettings(), state.openSettings()]
+        #expect(opened == [true, false])
+        #expect(!state.isActive)
+    }
+
+    @Test func onlyMinimisedWindowsCountAsNoneWhenTheSettingIsOff() {
+        var state = started(["a", "b"], focused: "a", minimised: ["a", "b"], include: false)
+        #expect(state.windows.isEmpty)
+        #expect(state.tick(now: 0, optionDown: false, frontmostPID: 1) == .showPanel)
+    }
+
+    /// Windows that could not be read may exist, so there is nothing true to say.
+    @Test func anIncompleteReadWithoutWindowsStartsNothing() {
+        #expect(!started([], focused: nil, isComplete: false).isActive)
+        #expect(!started(["a"], focused: nil, minimised: ["a"], include: false, isComplete: false).isActive)
+        #expect(selected(started(["a", "b"], focused: "a", isComplete: false)) == "b")
+    }
+
+    @Test func aSwitchAfterTheMessageIsAnOrdinaryOne() {
+        var state = started([], focused: nil)
+        #expect(state.tick(now: 0, optionDown: false, frontmostPID: 1) == .showPanel)
+        #expect(state.tick(now: messageTime, optionDown: false, frontmostPID: 1) == .cancel)
+        let began = state.begin(
+            pid: 1, windows: ["a", "b"], focused: "a", direction: .next, includeMinimised: true, now: 5,
+            isMinimised: { _ in false })
+        #expect(began)
+        #expect(state.tick(now: 5.1, optionDown: true, frontmostPID: 1) == .none)
+        #expect(state.tick(now: 5.12, optionDown: false, frontmostPID: 1) == .commit("b"))
     }
 
     // MARK: Pointer

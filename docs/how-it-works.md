@@ -31,18 +31,29 @@ already on it, and a quick tap does nothing. If you are in a dialog of the app t
 bring the window forward. If the only window is minimised or on another Space, a quick tap goes to it
 too.
 
+### No window
+
+If the app has no window to list, the panel says No open windows. It opens at once, also after a quick
+tap, stays for at least a second, and then closes as soon as ⌥ is up. Esc, with or without ⌥, or going to
+another app closes it earlier. Pressing ⌥⇥ again while it shows changes nothing. It also says this when
+all windows are minimised and Include Minimised Windows is off, when only dialogs are open, and when it
+cannot find the app's windows on [other Spaces](#windows-on-other-spaces).
+
+If something could not be read, for example because the app did not answer or its menus took too long,
+OptTab cannot know that there is no window. Then no panel opens.
+
 ### When OptTab is in front
 
 If OptTab itself is in front, for example just after you opened it, the first ⌥⇥ only brings back the
-app you came from, without the panel. This is the same with one window and with a quick tap.
+app you came from, without the panel. This is the same with one window or none, and with a quick tap.
 
 ### Gear and hidden icon
 
 Clicking the gear cancels the switch and closes the panel, and you can then release ⌥.
 
 Opening OptTab again while it is running turns Show Icon in Menu Bar on again. The gear also leads to
-the setting, but only where the panel opens: not in an app without a window to list, for example, and
-not if the hotkeys could not be registered. The icon stays hidden when OptTab starts, so if it was not
+the setting, but only where the panel opens: not in an app that does not answer, for example, and not if
+the hotkeys could not be registered. The icon stays hidden when OptTab starts, so if it was not
 running, open it twice.
 
 ## Windows on other Spaces

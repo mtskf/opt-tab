@@ -44,16 +44,18 @@ import OptTabCore
     }
     let long = "A long made-up document title that does not fit on one line of the panel - project - Editor"
     let longJapanese = "架空の資料 とても長い日本語のウィンドウ名で一行には収まらないもの - 確認待ちの下書き.md"
-    let samples: [(language: String, app: String, windows: [(String, Kind)], spoken: [String])] = [
+    let samples: [(language: String, app: String, windows: [(String, Kind)], spoken: [String], noWindows: String)] = [
         (language: "en", app: "Editor", windows: [
             ("2026 - Budget", .open), ("2025 - Budget", .open), (long, .fullScreen), (long, .minimised),
             ("", .minimised),
-        ], spoken: ["Settings", "2026 - Budget, current window", "\(long), full screen", "Untitled window, minimised"]),
+        ], spoken: ["Settings", "2026 - Budget, current window", "\(long), full screen", "Untitled window, minimised"],
+         noWindows: "No open windows"),
         (language: "ja", app: "表計算", windows: [
             ("2026 - 予算案", .open), ("2025 - 予算案", .open), (longJapanese, .fullScreen),
             (longJapanese, .minimised), ("", .minimised),
         ], spoken: ["設定", "2026 - 予算案、現在のウィンドウ", "\(longJapanese)、フルスクリーン",
-                    "名称未設定ウィンドウ、最小化中"]),
+                    "名称未設定ウィンドウ、最小化中"],
+         noWindows: "開いているウィンドウはありません"),
     ]
 
     for sample in samples {
@@ -78,6 +80,11 @@ import OptTabCore
 
             save("panel-1-\(sample.language)-\(name)",
                  png(of: panel(sample.app, Array(sample.windows.prefix(1)), selected: 0).contentView))
+            let empty = panel(sample.app, [], selected: 0)
+            save("panel-0-\(sample.language)-\(name)", png(of: empty.contentView))
+            let texts = empty.contentView.map { textViews(in: $0).map(\.view.stringValue) } ?? []
+            check("the panel without windows says so in \(sample.language)",
+                  texts == [sample.app, sample.noWindows], "\(texts)")
             let fifteen = (1...15).map { ("\($0) - \(sample.windows[($0 - 1) % 4].0)", $0 % 4 == 0 ? Kind.minimised : .open) }
             for selected in [3, 14] {
                 save("panel-15-\(sample.language)-\(name)-row-\(selected + 1)",

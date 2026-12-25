@@ -20,9 +20,12 @@ public struct SwitchState<Window: Equatable> {
     public private(set) var selectedIndex = 0
     /// Whether the first window is the one the user is on. False when that window is not in the list.
     public private(set) var hasCurrent = false
+    /// The app has no window to show, and the panel says so. Nothing can be selected then.
+    private var hasNoWindows = false
     private var pid: pid_t = 0
     private var startedAt: TimeInterval = 0
     private var isShown = false
+    private var shownAt: TimeInterval = 0
     /// One window that is already in sight, so that there is nothing to switch to.
     private var isSingleOpenWindow = false
     /// Where the pointer was last seen, in the coordinates that the panel reports.
@@ -32,14 +35,15 @@ public struct SwitchState<Window: Equatable> {
     private var pointerRest: CGPoint?
     private let showDelay: TimeInterval
 
-    public var isActive: Bool { !windows.isEmpty }
+    public var isActive: Bool { !windows.isEmpty || hasNoWindows }
 
     /// `showDelay` keeps a quick tap from flashing the panel.
     public init(showDelay: TimeInterval = 0.15) {
         self.showDelay = showDelay
     }
 
-    /// Starts a switch. Returns false, and stays inactive, when there is no window to show.
+    /// Starts a switch. Without a window to show, the switch only says so. But if `isComplete` is false, some
+    /// windows could not be read and may exist: then this returns false and stays inactive.
     /// The order is the current window, the other open ones on this Space, those in full screen or on another
     /// Space, then the minimised ones, each group as in `live`.
     /// `behind` is the main window while the user is on something that is not in the list, such as a
@@ -47,8 +51,9 @@ public struct SwitchState<Window: Equatable> {
     /// then it is where the user can go.
     public mutating func begin(
         pid: pid_t, windows live: [Window], focused: Window?, behind: Window? = nil,
-        direction: Direction, includeMinimised: Bool, now: TimeInterval, isMinimised: (Window) -> Bool,
-        isFullScreen: (Window) -> Bool = { _ in false }, isOnOtherSpace: (Window) -> Bool = { _ in false }
+        isComplete: Bool = true, direction: Direction, includeMinimised: Bool, now: TimeInterval,
+        isMinimised: (Window) -> Bool, isFullScreen: (Window) -> Bool = { _ in false },
+        isOnOtherSpace: (Window) -> Bool = { _ in false }
     ) -> Bool {
         cancel()
         // Minimised windows go last, so that a quick tap does not restore one while another window is open.
@@ -56,7 +61,13 @@ public struct SwitchState<Window: Equatable> {
         func isAway(_ window: Window) -> Bool { isFullScreen(window) || isOnOtherSpace(window) }
         var candidates = open.filter { !isAway($0) } + open.filter(isAway)
         if includeMinimised { candidates += live.filter(isMinimised) }
-        guard !candidates.isEmpty else { return false }
+        self.pid = pid
+        startedAt = now
+        isShown = false
+        guard !candidates.isEmpty else {
+            hasNoWindows = isComplete
+            return isComplete
+        }
         isSingleOpenWindow = candidates.count == 1 && !isMinimised(candidates[0])
             && !isOnOtherSpace(candidates[0])
 
@@ -71,14 +82,11 @@ public struct SwitchState<Window: Equatable> {
         case .next: selectedIndex = hasCurrent && candidates.count > 1 ? 1 : 0
         case .previous: selectedIndex = candidates.count - 1
         }
-        self.pid = pid
-        startedAt = now
-        isShown = false
         return true
     }
 
     public mutating func move(_ direction: Direction) {
-        guard isActive else { return }
+        guard !windows.isEmpty else { return }
         let step = direction == .next ? 1 : windows.count - 1
         selectedIndex = (selectedIndex + step) % windows.count
         // The last input wins: the row under a resting pointer does not take the selection back.
@@ -135,6 +143,7 @@ public struct SwitchState<Window: Equatable> {
     public mutating func commit() -> Window? {
         guard isActive else { return nil }
         defer { cancel() }
+        if hasNoWindows { return nil }
         if isSingleOpenWindow, !isShown || hasCurrent { return nil }
         return windows[selectedIndex]
     }
@@ -143,6 +152,7 @@ public struct SwitchState<Window: Equatable> {
         windows = []
         selectedIndex = 0
         hasCurrent = false
+        hasNoWindows = false
     }
 
     /// Called repeatedly while active with the current system state, so that a missed
@@ -153,11 +163,15 @@ public struct SwitchState<Window: Equatable> {
             cancel()
             return .cancel
         }
-        if !optionDown {
+        // Without windows, a quick tap shows the panel too, so there is no reason to wait. It then stays long
+        // enough to read, also when Option is already up.
+        let keepsOpen = hasNoWindows && (!isShown || now - shownAt < Design.Panel.noWindowsDuration)
+        if !optionDown, !keepsOpen {
             return end()
         }
-        if !isShown, now - startedAt >= showDelay {
+        if !isShown, hasNoWindows || now - startedAt >= showDelay {
             isShown = true
+            shownAt = now
             return .showPanel
         }
         return .none
