@@ -11,8 +11,9 @@ import AppKit
         if !passed { failures += 1 }
     }
     func save(_ name: String, _ data: Data?) {
+        guard let data else { return check(name, false, "no image") }
         let url = URL(fileURLWithPath: directory).appendingPathComponent("\(name).png")
-        do { try data?.write(to: url); print(url.path) } catch { check(name, false, "\(error)") }
+        do { try data.write(to: url); print(url.path) } catch { check(name, false, "\(error)") }
     }
     func useLanguage(_ code: String) {
         guard let bundle = Bundle(path: "\(resources)/\(code).lproj") else {
@@ -54,11 +55,14 @@ import AppKit
         let open = panel(sample.app, sample.windows, selected: 1)
         check("no appearance is set", NSApp.appearance == nil && open.appearance == nil)
         // One panel is drawn in both modes, which also checks that it redraws after a switch.
+        var openImages: [Data?] = []
         for (name, mode) in modes {
             setMode(mode)
-            save("panel-5-\(sample.language)-\(name)", png(of: open.contentView))
+            let openImage = png(of: open.contentView)
+            openImages.append(openImage)
+            save("panel-5-\(sample.language)-\(name)", openImage)
             let fresh = panel(sample.app, sample.windows, selected: 1)
-            let difference = maximumDifference(png(of: open.contentView), png(of: fresh.contentView))
+            let difference = maximumDifference(openImage, png(of: fresh.contentView))
             check("open panel follows the switch to \(name)", difference <= 2, "difference \(difference)")
 
             let fifteen = (1...15).map { ("\($0) - \(sample.windows[($0 - 1) % 4].0)", $0 % 4 == 0) }
@@ -67,6 +71,10 @@ import AppKit
                      png(of: panel(sample.app, fifteen, selected: selected).contentView))
             }
         }
+        // The comparison with a fresh panel also passes when both use the same fixed colours.
+        // Measured share: 0.989 normally, 0.962 or less with a fixed text colour.
+        let changed = changedShare(openImages[0], openImages[1])
+        check("light and dark panels differ", changed >= 0.97, "changed share \(changed)")
     }
 
     for (language, modes) in [("ja", modes), ("en", [modes[0]])] {
@@ -101,11 +109,11 @@ import AppKit
 }
 
 /// The icon at 2x menu bar resolution, enlarged without smoothing to show the real pixels.
-@MainActor private func magnified(_ image: NSImage) -> NSView {
+@MainActor private func magnified(_ image: NSImage) -> NSView? {
     let bitmap = NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: 36, pixelsHigh: 36, bitsPerSample: 8, samplesPerPixel: 4,
         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-    guard let bitmap else { return NSView() }
+    guard let bitmap else { return nil }
     bitmap.size = image.size
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
@@ -136,4 +144,23 @@ private func maximumDifference(_ a: Data?, _ b: Data?) -> Int {
           a.bytesPerRow == b.bytesPerRow, a.pixelsHigh == b.pixelsHigh,
           let left = a.bitmapData, let right = b.bitmapData else { return 255 }
     return (0..<a.bytesPerRow * a.pixelsHigh).reduce(0) { max($0, abs(Int(left[$1]) - Int(right[$1]))) }
+}
+
+/// Share of the pixels (0-1) that clearly differ in some channel, or 0 if the images cannot be compared.
+/// Unlike the largest difference, it also drops when only a part, such as the text, keeps its colour.
+private func changedShare(_ a: Data?, _ b: Data?) -> Double {
+    guard let a = a.flatMap(NSBitmapImageRep.init(data:)), let b = b.flatMap(NSBitmapImageRep.init(data:)),
+          a.bytesPerRow == b.bytesPerRow, a.pixelsWide == b.pixelsWide, a.pixelsHigh == b.pixelsHigh,
+          a.bitsPerPixel == 32, b.bitsPerPixel == 32,
+          let left = a.bitmapData, let right = b.bitmapData else { return 0 }
+    var changed = 0
+    for y in 0..<a.pixelsHigh {
+        for x in 0..<a.pixelsWide {
+            let pixel = y * a.bytesPerRow + x * 4
+            if (pixel..<pixel + 4).contains(where: { abs(Int(left[$0]) - Int(right[$0])) >= 64 }) {
+                changed += 1
+            }
+        }
+    }
+    return Double(changed) / Double(a.pixelsWide * a.pixelsHigh)
 }

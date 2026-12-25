@@ -32,8 +32,9 @@ and is not part of the app. It also has:
     swift run LiveTest --render <folder> Resources    # draw the panel and guide with made-up titles
     swift run LiveTest --strings build/OptTab.app     # check the languages and icon in a built app
 
-Rendering also checks that the panel follows a light or dark mode change. Glass is drawn as a flat
-fill in these images, so they do not show how translucent the panel is on screen.
+Rendering also checks that the panel follows a light or dark mode change and looks different in the
+two modes, and fails if an image cannot be drawn. Glass is drawn as a flat fill in these images, so
+they do not show how translucent the panel is on screen.
 
 The linker may warn about missing search paths under `/Library/Developer/CommandLineTools/Developer`.
 This package does not set those paths.
