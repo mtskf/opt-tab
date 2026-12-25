@@ -30,11 +30,14 @@ import OptTabCore
 
     let icon = NSWorkspace.shared.icon(forFile: "/System/Library/CoreServices/Finder.app")
     let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
+    /// The first window is the current one, as in a normal switch.
     func panel(_ app: String, _ windows: [(String, Bool)], selected: Int) -> SwitcherPanel {
         let panel = SwitcherPanel()
         panel.prepare(
-            windows: windows.map { .init(title: $0.0, isMinimised: $0.1) }, appName: app, icon: icon,
-            selected: selected, on: screen)
+            windows: windows.enumerated().map { index, window in
+                .init(title: window.0, isMinimised: window.1, isCurrent: index == 0)
+            },
+            appName: app, icon: icon, selected: selected, on: screen)
         return panel
     }
     let long = "A long made-up document title that does not fit on one line of the panel - project - Editor"
@@ -42,11 +45,11 @@ import OptTabCore
     let samples = [
         (language: "en", app: "Editor", windows: [
             ("2026 - Budget", false), ("2025 - Budget", false), (long, false), (long, true), ("", true),
-        ]),
+        ], spoken: ["2026 - Budget, current window", "Untitled window, minimised"]),
         (language: "ja", app: "表計算", windows: [
             ("2026 - 予算案", false), ("2025 - 予算案", false), (longJapanese, false),
             (longJapanese, true), ("", true),
-        ]),
+        ], spoken: ["2026 - 予算案、現在のウィンドウ", "名称未設定ウィンドウ、最小化中"]),
     ]
 
     for sample in samples {
@@ -54,6 +57,10 @@ import OptTabCore
         setMode(nil)
         let open = panel(sample.app, sample.windows, selected: 1)
         check("no appearance is set", NSApp.appearance == nil && open.appearance == nil)
+        // A missing translation silently falls back to English, and the images do not show these texts.
+        let labels = accessibilityLabels(in: open.contentView)
+        check("VoiceOver texts in \(sample.language)", sample.spoken.allSatisfy(labels.contains),
+              "\(sample.spoken)")
         // One panel is drawn in both modes, which also checks that it redraws after a switch.
         var openImages: [Data?] = []
         for (name, mode) in modes {
@@ -72,7 +79,7 @@ import OptTabCore
             }
         }
         // The comparison with a fresh panel also passes when both use the same fixed colours.
-        // Measured share: 0.989 normally, 0.962 or less with a fixed text colour.
+        // Measured share: 0.988 or more normally, 0.961 or less with a fixed text colour.
         let changed = changedShare(openImages[0], openImages[1])
         check("light and dark panels differ", changed >= 0.97, "changed share \(changed)")
     }
@@ -106,6 +113,12 @@ import OptTabCore
     save("app-icon", png(of: NSImageView(image: Glyph.appIcon(side: 256)), size: 256))
     save("menu-bar-icon-8x", png(of: magnified(Glyph.menuBarImage()), size: 144))
     exit(failures == 0 ? 0 : 1)
+}
+
+@MainActor private func accessibilityLabels(in view: NSView?) -> [String] {
+    (view?.subviews ?? []).flatMap {
+        [$0.accessibilityLabel()].compactMap { $0 } + accessibilityLabels(in: $0)
+    }
 }
 
 /// The icon at 2x menu bar resolution, enlarged without smoothing to show the real pixels.

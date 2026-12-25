@@ -38,6 +38,21 @@ struct SwitchStateTests {
         #expect(selected(started(["a", "b"], focused: "a", minimised: ["a", "b"])) == "a")
     }
 
+    /// The panel marks the first row with it.
+    @Test func theCurrentWindowIsKnownOnlyWhenItIsInTheList() {
+        var state = started(["a", "b", "c"], focused: "b")
+        #expect(state.hasCurrent)
+        state.move(.next)
+        #expect(state.hasCurrent)
+        state.cancel()
+        #expect(!state.hasCurrent)
+
+        #expect(!started(["a", "b"], focused: nil).hasCurrent)
+        #expect(!started(["a", "b"], focused: "dialog").hasCurrent)
+        #expect(!started(["a", "b"], focused: "a", minimised: ["a"]).hasCurrent)
+        #expect(!started(["a", "b", "c"], focused: "a", minimised: ["a"], include: false).hasCurrent)
+    }
+
     @Test func movingWrapsBothWays() {
         var state = started(["a", "b", "c"], focused: "a")
         var visited: [String?] = []

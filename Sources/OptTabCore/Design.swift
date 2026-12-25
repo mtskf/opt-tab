@@ -8,17 +8,26 @@ enum Design {
         static let padding: CGFloat = 14
         static let headerHeight: CGFloat = 28
         static let headerGap: CGFloat = 4
-        static let headerTextSize: CGFloat = 13
+        static let headerTextSize: CGFloat = 14
         static let iconSize: CGFloat = 20
         static let iconGap: CGFloat = 8
         static let rowHeight: CGFloat = 40
         /// Space between the text and the edge of its row. The header lines up with it.
         static let rowInset: CGFloat = 14
-        static let titleSize: CGFloat = 15
-        static let minimisedSize: CGFloat = 12
-        /// Between a title and the text at the right edge.
+        static let titleSize: CGFloat = 16
+        static let minimisedSize: CGFloat = 16
+        static let currentSize: CGFloat = 11
+        /// Both icons are centred in a column of this width, which fits the wider one.
+        static let markWidth: CGFloat = 23
+        /// Between a title and the icon at the right edge.
         static let textGap: CGFloat = 12
         static let rowRadius: CGFloat = 12
+        /// Behind the selected row. Stronger than the system fills, which stop at about 10%, because
+        /// nothing else shows the selection.
+        static let selectionColor = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(white: 1, alpha: 0.18) : NSColor(white: 0, alpha: 0.12)
+        }
         /// Shares its centre with the corner of a row.
         static let radius = rowRadius + padding
         /// Longer lists scroll. The half row shows that there is more.

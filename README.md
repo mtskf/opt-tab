@@ -14,9 +14,9 @@ following the system language, with English for any other language.
 | Esc | Cancel |
 
 A quick ⌥⇥ tap switches without showing the panel. The order is fixed when the switch starts,
-with the current window first. The panel shows the position, such as 2 / 5, and marks minimised
-windows. A title that is too long for its row is shortened in the middle. A long list scrolls to keep
-the selection in view.
+with the current window first. In the panel, a dot in the accent colour marks the current window and
+stays there while the selection moves. A Dock icon marks minimised windows. A title that is too long
+for its row is shortened in the middle. A long list scrolls to keep the selection in view.
 
 ## Build
 
@@ -34,8 +34,9 @@ and is not part of the app. It also has:
     swift run LiveTest --strings build/OptTab.app     # check the languages and icon in a built app
 
 Rendering also checks that the panel follows a light or dark mode change and looks different in the
-two modes, and fails if an image cannot be drawn. Glass is drawn as a flat fill in these images, so
-they do not show how translucent the panel is on screen.
+two modes, and that VoiceOver gets its texts in both languages. It fails if an image cannot be
+drawn. Glass is drawn as a flat fill in these images, so they do not show how translucent the panel is
+on screen.
 
 The linker may warn about missing search paths under `/Library/Developer/CommandLineTools/Developer`.
 This package does not set those paths.

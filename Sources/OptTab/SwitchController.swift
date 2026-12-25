@@ -148,7 +148,7 @@ final class SwitchController {
         let app = NSWorkspace.shared.frontmostApplication
         let titles = WindowCycler.titles(of: state.windows)
         panel.prepare(
-            windows: zip(state.windows, titles).map { .init(title: $1, isMinimised: $0.isMinimised) },
+            windows: SwitcherPanel.Window.list(of: state, titles: titles, isMinimised: \.isMinimised),
             appName: app?.localizedName ?? "", icon: app?.icon,
             selected: state.selectedIndex, on: screen.visibleFrame)
         panel.present()

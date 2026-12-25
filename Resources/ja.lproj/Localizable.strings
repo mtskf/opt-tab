@@ -1,7 +1,7 @@
 /* System Settings names match the Japanese names in macOS. */
 "Untitled window" = "名称未設定ウィンドウ";
-"Minimised" = "最小化中";
 "%@, minimised" = "%@、最小化中";
+"%@, current window" = "%@、現在のウィンドウ";
 
 "Allow OptTab to switch windows" = "ウィンドウの切り替えを許可";
 "OptTab needs Accessibility access to list and switch the current app's windows." = "使用中のアプリのウィンドウを一覧表示して切り替えるために、アクセシビリティの許可が必要です。";

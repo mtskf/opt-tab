@@ -7,10 +7,23 @@ public final class SwitcherPanel: NSPanel {
     public struct Window {
         let title: String
         let isMinimised: Bool
+        /// The window the user is on, whatever is selected.
+        let isCurrent: Bool
 
-        public init(title: String, isMinimised: Bool) {
+        public init(title: String, isMinimised: Bool, isCurrent: Bool) {
             self.title = title.isEmpty ? L10n.text("Untitled window") : title
             self.isMinimised = isMinimised
+            self.isCurrent = isCurrent
+        }
+
+        /// The rows of a switch, in its order.
+        public static func list<Item>(
+            of state: SwitchState<Item>, titles: [String], isMinimised: (Item) -> Bool
+        ) -> [Window] {
+            zip(state.windows, titles).enumerated().map { index, window in
+                Window(title: window.1, isMinimised: isMinimised(window.0),
+                       isCurrent: state.hasCurrent && index == 0)
+            }
         }
     }
 
@@ -24,7 +37,6 @@ public final class SwitcherPanel: NSPanel {
     private let highlight = HighlightView()
     private let appIcon = NSImageView()
     private let appName = NSTextField.label(size: Metrics.headerTextSize)
-    private let position = NSTextField.label(size: Metrics.headerTextSize)
     private var rows: [RowView] = []
 
     public init() {
@@ -43,15 +55,12 @@ public final class SwitcherPanel: NSPanel {
         appIcon.imageScaling = .scaleProportionallyUpOrDown
         appIcon.setAccessibilityElement(false)
         appName.lineBreakMode = .byTruncatingTail
-        // Digits of one width, so that the text does not shift while the selection moves.
-        position.font = .monospacedDigitSystemFont(ofSize: Metrics.headerTextSize, weight: .regular)
-        position.alignment = .right
         scroll.drawsBackground = false
         scroll.horizontalScrollElasticity = .none
         scroll.documentView = FlippedView()
         scroll.documentView?.addSubview(highlight)
         highlight.radius = Metrics.rowRadius
-        [appIcon, appName, position, scroll].forEach(content.addSubview)
+        [appIcon, appName, scroll].forEach(content.addSubview)
     }
 
     public override var canBecomeKey: Bool { false }
@@ -78,7 +87,7 @@ public final class SwitcherPanel: NSPanel {
 
         appIcon.image = icon
         appName.stringValue = name
-        layOutHeader(width: size.width, count: windows.count)
+        layOutHeader(width: size.width)
 
         let rowSize = NSSize(width: size.width - 2 * Metrics.padding, height: Metrics.rowHeight)
         scroll.frame = NSRect(
@@ -100,30 +109,20 @@ public final class SwitcherPanel: NSPanel {
         select(selected, animated: false)
     }
 
-    private func layOutHeader(width: CGFloat, count: Int) {
+    private func layOutHeader(width: CGFloat) {
         let header = NSRect(
             x: Metrics.padding + Metrics.rowInset, y: Metrics.padding,
             width: width - 2 * (Metrics.padding + Metrics.rowInset), height: Metrics.headerHeight)
         appIcon.frame = NSRect(
             x: header.minX, y: header.midY - Metrics.iconSize / 2,
             width: Metrics.iconSize, height: Metrics.iconSize)
-        // Room for the widest position.
-        position.stringValue = Self.positionText(count, of: count)
-        position.placeVertically(in: header, x: header.maxX - position.fittingSize.width,
-                                 width: position.fittingSize.width)
         let nameX = appIcon.frame.maxX + Metrics.iconGap
-        appName.placeVertically(
-            in: header, x: nameX, width: position.frame.minX - Metrics.textGap - nameX)
-    }
-
-    private static func positionText(_ position: Int, of count: Int) -> String {
-        "\(position) / \(count)"
+        appName.placeVertically(in: header, x: nameX, width: header.maxX - nameX)
     }
 
     public func select(_ index: Int, animated: Bool = true) {
         guard rows.indices.contains(index) else { return }
         for (position, row) in rows.enumerated() { row.isSelected = position == index }
-        position.stringValue = Self.positionText(index + 1, of: rows.count)
         let row = rows[index]
         row.scrollToVisible(row.bounds)
 
@@ -156,7 +155,6 @@ public final class SwitcherPanel: NSPanel {
             removeRows()
             appIcon.image = nil
             appName.stringValue = ""
-            position.stringValue = ""
         }
     }
 
@@ -213,7 +211,7 @@ private final class HighlightView: NSView {
     var radius: CGFloat = 0 { didSet { needsDisplay = true } }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.secondarySystemFill.setFill()
+        Design.Panel.selectionColor.setFill()
         NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
         guard Design.increasesContrast else { return }
         NSColor.labelColor.setStroke()
@@ -224,44 +222,50 @@ private final class HighlightView: NSView {
     }
 }
 
-/// One window: its title and, when it is minimised, a word that says so.
+/// One window: its title and, when it is the current one or minimised, an icon that says so.
 private final class RowView: NSView {
     private typealias Metrics = Design.Panel
     private let onClick: () -> Void
     private let title = NSTextField.label(size: Metrics.titleSize)
-    private let minimised: NSTextField?
+    private let mark: NSImageView?
 
     var isSelected = false {
-        didSet {
-            // Full label colour everywhere in the panel, because dimmed text can fall below 4.5:1 on
-            // glass over a mid-grey backdrop. Weight marks the selection instead.
-            title.font = .systemFont(
-                ofSize: Metrics.titleSize, weight: isSelected ? .semibold : .regular)
-            setAccessibilitySelected(isSelected)
-        }
+        // Only the highlight behind the row shows the selection. A change of weight would shift the text.
+        didSet { setAccessibilitySelected(isSelected) }
     }
 
     init(_ item: SwitcherPanel.Window, onClick: @escaping () -> Void) {
         self.onClick = onClick
-        minimised = item.isMinimised
-            ? .label(L10n.text("Minimised"), size: Metrics.minimisedSize) : nil
+        let label: String
+        // A minimised window is never the current one.
+        if item.isMinimised {
+            // Full label colour everywhere in the panel, because dimmed text and icons can have too
+            // little contrast on glass over a mid-grey backdrop.
+            mark = .symbol(
+                "dock.arrow.down.rectangle", size: Metrics.minimisedSize, color: .labelColor)
+            label = String(format: L10n.text("%@, minimised"), item.title)
+        } else if item.isCurrent {
+            mark = .symbol("circle.fill", size: Metrics.currentSize, color: .controlAccentColor)
+            label = String(format: L10n.text("%@, current window"), item.title)
+        } else {
+            mark = nil
+            label = item.title
+        }
         super.init(frame: .zero)
 
         title.stringValue = item.title
         // Titles differ at both ends (document first, app or project last), so the middle is cut.
         title.lineBreakMode = .byTruncatingMiddle
         title.usesSingleLineMode = true
-        for text in [title, minimised].compactMap({ $0 }) {
-            // The row already speaks its texts, so VoiceOver skips these copies.
-            text.setAccessibilityElement(false)
-            addSubview(text)
+        for view in [title, mark].compactMap({ $0 }) {
+            // The row already speaks both, so VoiceOver skips them.
+            view.setAccessibilityElement(false)
+            addSubview(view)
         }
 
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(
-            item.isMinimised
-                ? String(format: L10n.text("%@, minimised"), item.title) : item.title)
+        setAccessibilityLabel(label)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -269,10 +273,10 @@ private final class RowView: NSView {
     override func layout() {
         super.layout()
         var end = bounds.maxX - Metrics.rowInset
-        if let minimised {
-            let width = minimised.fittingSize.width
-            minimised.placeVertically(in: bounds, x: end - width, width: width)
-            end -= width + Metrics.textGap
+        if let mark {
+            mark.frame = NSRect(
+                x: end - Metrics.markWidth, y: 0, width: Metrics.markWidth, height: bounds.height)
+            end -= Metrics.markWidth + Metrics.textGap
         }
         title.placeVertically(in: bounds, x: Metrics.rowInset, width: end - Metrics.rowInset)
     }
@@ -285,6 +289,18 @@ private final class RowView: NSView {
     override func accessibilityPerformPress() -> Bool {
         onClick()
         return true
+    }
+}
+
+private extension NSImageView {
+    /// An SF Symbol, drawn in the centre of the view.
+    static func symbol(_ name: String, size: CGFloat, color: NSColor) -> NSImageView {
+        let view = NSImageView()
+        view.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        view.symbolConfiguration = .init(pointSize: size, weight: .regular)
+        view.contentTintColor = color
+        view.imageScaling = .scaleNone
+        return view
     }
 }
 

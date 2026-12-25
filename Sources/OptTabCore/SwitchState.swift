@@ -18,6 +18,8 @@ public struct SwitchState<Window: Equatable> {
 
     public private(set) var windows: [Window] = []
     public private(set) var selectedIndex = 0
+    /// Whether the first window is the one the user is on. False when that window is not in the list.
+    public private(set) var hasCurrent = false
     private var pid: pid_t = 0
     private var startedAt: TimeInterval = 0
     private var isShown = false
@@ -41,7 +43,6 @@ public struct SwitchState<Window: Equatable> {
         guard !candidates.isEmpty else { return false }
 
         // A minimised window is not the one the user is on, even if the app reports it.
-        var hasCurrent = false
         if let focused, !isMinimised(focused), let index = candidates.firstIndex(of: focused) {
             candidates.insert(candidates.remove(at: index), at: 0)
             hasCurrent = true
@@ -80,6 +81,7 @@ public struct SwitchState<Window: Equatable> {
     public mutating func cancel() {
         windows = []
         selectedIndex = 0
+        hasCurrent = false
     }
 
     /// Called repeatedly while active with the current system state, so that a missed
