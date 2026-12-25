@@ -1,0 +1,28 @@
+/* System Settings names match the Japanese names in macOS. */
+"Untitled window" = "名称未設定ウィンドウ";
+"%@, minimised" = "%@、最小化中";
+
+"Allow OptTab to switch windows" = "ウィンドウの切り替えを許可";
+"OptTab needs Accessibility access to list and switch the current app's windows." = "使用中のアプリのウィンドウを一覧表示して切り替えるために、アクセシビリティの許可が必要です。";
+"Open System Settings." = "システム設定を開きます。";
+"Turn on OptTab under Privacy & Security > Accessibility." = "プライバシーとセキュリティ > アクセシビリティ で OptTab をオンにします。";
+"Come back here." = "この画面に戻ります。";
+"Waiting for permission" = "許可を待っています";
+"Open System Settings" = "システム設定を開く";
+"Already on but not working, for example after a rebuild? Remove OptTab from the list and add it again." = "オンなのに動かない場合（再ビルド後など）は、リストから OptTab を削除して追加し直してください。";
+"OptTab needs no Screen Recording or Input Monitoring permission and has no network code." = "画面収録や入力監視の許可は不要です。通信するコードも含みません。";
+"OptTab is ready" = "準備ができました";
+"Hold Option and press Tab to switch windows" = "Option を押しながら Tab でウィンドウを切り替えます";
+"Accessibility is allowed" = "アクセシビリティは許可されています";
+"Done" = "完了";
+"Option key and Tab key" = "Option キーと Tab キー";
+
+"Next: ⌥⇥    Previous: ⌥⇧⇥" = "次へ: ⌥⇥    前へ: ⌥⇧⇥";
+"Hotkeys could not be registered" = "ショートカットを登録できませんでした";
+"Next Window Now" = "今すぐ次のウィンドウへ";
+"Previous Window Now" = "今すぐ前のウィンドウへ";
+"Include Minimised Windows" = "最小化したウィンドウを含める";
+"Launch at Login" = "ログイン時に起動";
+"Accessibility: Allowed" = "アクセシビリティ: 許可済み";
+"Accessibility: Not Allowed…" = "アクセシビリティ: 未許可…";
+"Quit OptTab" = "OptTab を終了";

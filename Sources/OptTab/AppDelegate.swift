@@ -8,12 +8,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let log = Logger(subsystem: "local.opttab", category: "app")
     private var statusItem: NSStatusItem?
     private var controller: SwitchController?
+    private lazy var guide = PermissionGuide(
+        openSettings: { [weak self] in self?.openSettings() },
+        onChange: { [weak self] in self?.updateIcon() })
     /// The last active app other than this one, for the menu commands.
     private var lastApp: NSRunningApplication?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         WindowCycler.setMessagingTimeout()
-        controller = SwitchController()
+        controller = SwitchController(onMissingPermission: { [weak self] in
+            self?.updateIcon()
+            self?.guide.show()
+        })
 
         lastApp = NSWorkspace.shared.frontmostApplication
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -27,10 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
         updateIcon()
 
-        if !isTrusted(prompt: false) {
+        if !AXIsProcessTrusted() {
             log.error("Accessibility permission is missing")
-            // After launch has finished, because the alert blocks until it is answered.
-            DispatchQueue.main.async { self.showPermissionAlert() }
+            guide.show()
         }
     }
 
@@ -44,11 +49,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         updateIcon()
         menu.removeAllItems()
-        let trusted = isTrusted(prompt: false)
+        let trusted = AXIsProcessTrusted()
 
         menu.addItem(label("Next: ⌥⇥    Previous: ⌥⇧⇥"))
         if controller?.hotkeysRegistered != true {
-            menu.addItem(label("⚠ Hotkeys could not be registered"))
+            menu.addItem(label("Hotkeys could not be registered"))
         }
         menu.addItem(item("Next Window Now", #selector(nextNow), enabled: trusted))
         menu.addItem(item("Previous Window Now", #selector(previousNow), enabled: trusted))
@@ -58,15 +63,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Launch at Login", #selector(toggleLogin),
                           on: SMAppService.mainApp.status == .enabled))
         menu.addItem(.separator())
-        menu.addItem(label(trusted ? "Accessibility: Allowed" : "⚠ Accessibility: Not Allowed"))
-        menu.addItem(item("Open Accessibility Settings…", #selector(openSettings)))
-        menu.addItem(item("Recheck Permission", #selector(recheck)))
+        menu.addItem(item(
+            trusted ? "Accessibility: Allowed" : "Accessibility: Not Allowed…", #selector(showGuide)))
         menu.addItem(.separator())
         menu.addItem(item("Quit OptTab", #selector(quit)))
     }
 
     private func label(_ title: String) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: L10n.text(title), action: nil, keyEquivalent: "")
         item.isEnabled = false
         return item
     }
@@ -74,17 +78,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func item(
         _ title: String, _ action: Selector, enabled: Bool = true, on: Bool = false
     ) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: enabled ? action : nil, keyEquivalent: "")
+        let item = NSMenuItem(title: L10n.text(title), action: enabled ? action : nil, keyEquivalent: "")
         item.target = self
         item.state = on ? .on : .off
         return item
     }
 
     private func updateIcon() {
-        let name = isTrusted(prompt: false) && controller?.hotkeysRegistered == true
-            ? "macwindow.on.rectangle" : "exclamationmark.triangle"
-        statusItem?.button?.image = NSImage(
-            systemSymbolName: name, accessibilityDescription: "OptTab")
+        let ready = AXIsProcessTrusted() && controller?.hotkeysRegistered == true
+        statusItem?.button?.image = ready ? Glyph.menuBarImage() : NSImage(
+            systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+        statusItem?.button?.setAccessibilityLabel("OptTab")
     }
 
     @objc private func nextNow() { controller?.switchNow(.next, in: targetApp) }
@@ -119,42 +123,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Permission
 
-    private func isTrusted(prompt: Bool) -> Bool {
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        return AXIsProcessTrustedWithOptions([key: prompt] as CFDictionary)
-    }
+    @objc private func showGuide() { guide.show() }
 
-    @objc private func openSettings() {
+    private func openSettings() {
         // Asking with the prompt makes macOS add this app to the list, so it can be switched on.
-        if !isTrusted(prompt: true) { log.info("Requested the Accessibility permission") }
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
         let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         if let url = URL(string: pane) { NSWorkspace.shared.open(url) }
-    }
-
-    @objc private func recheck() {
-        updateIcon()
-        if !isTrusted(prompt: false) { showPermissionAlert() }
-    }
-
-    private func showPermissionAlert() {
-        let alert = NSAlert()
-        alert.messageText = "OptTab needs the Accessibility permission"
-        alert.informativeText = """
-            It is used to list the current app's windows and switch between them. Turn on \
-            OptTab in System Settings > Privacy & Security > Accessibility, then recheck.
-            """
-        alert.addButton(withTitle: "Open Settings")
-        alert.addButton(withTitle: "Recheck")
-        alert.addButton(withTitle: "Later")
-        // Only once, so that System Settings stays in front after it is opened.
-        NSApp.activate()
-        while !isTrusted(prompt: false) {
-            switch alert.runModal() {
-            case .alertFirstButtonReturn: openSettings()
-            case .alertSecondButtonReturn: continue
-            default: return
-            }
-        }
-        updateIcon()
     }
 }

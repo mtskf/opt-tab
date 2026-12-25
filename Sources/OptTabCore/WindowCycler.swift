@@ -1,7 +1,8 @@
 import ApplicationServices
 import os
 
-public struct AppWindow: Equatable {
+/// Sendable because AXUIElement is an immutable reference to a window in another process.
+public struct AppWindow: Equatable, @unchecked Sendable {
     let element: AXUIElement
     public let isMinimised: Bool
 

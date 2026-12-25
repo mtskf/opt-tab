@@ -10,10 +10,15 @@ final class SwitchController {
     private var state = SwitchState<AppWindow>()
     private var timer: Timer?
     private var hotkeys: HotkeyManager?
+    private let onMissingPermission: () -> Void
+    /// Off the main thread, so that a slow app cannot freeze the panel's fade.
+    /// Serial, so that a new switch sees the result of the last one.
+    private let accessibility = DispatchQueue(label: "local.opttab.accessibility", qos: .userInteractive)
 
     var hotkeysRegistered: Bool { hotkeys?.isRegistered ?? false }
 
-    init() {
+    init(onMissingPermission: @escaping () -> Void) {
+        self.onMissingPermission = onMissingPermission
         hotkeys = HotkeyManager { [weak self] in self?.handle($0) }
         panel.onClick = { [weak self] index in
             guard let self, let window = state.choose(index) else { return }
@@ -49,11 +54,13 @@ final class SwitchController {
     private func begin(_ direction: Direction, in app: NSRunningApplication) -> Bool {
         guard AXIsProcessTrusted() else {
             log.error("Accessibility permission is missing")
+            onMissingPermission()
             return false
         }
         let pid = app.processIdentifier
         guard pid != ProcessInfo.processInfo.processIdentifier,
-              let (windows, focused) = WindowCycler.windows(pid: pid) else { return false }
+              let (windows, focused) = accessibility.sync(execute: { WindowCycler.windows(pid: pid) })
+        else { return false }
         return state.begin(
             pid: pid, windows: windows, focused: focused, direction: direction,
             includeMinimised: SettingsStore.includeMinimised,
@@ -62,7 +69,7 @@ final class SwitchController {
 
     private func move(_ direction: Direction) {
         state.move(direction)
-        if panel.isVisible { panel.select(state.selectedIndex) }
+        if panel.isOpen { panel.select(state.selectedIndex) }
     }
 
     /// Reads the modifier state instead of listening for events, and only during a switch.
@@ -96,7 +103,7 @@ final class SwitchController {
             },
             icon: NSWorkspace.shared.frontmostApplication?.icon,
             selected: state.selectedIndex, on: screen.visibleFrame)
-        panel.orderFrontRegardless()
+        panel.present()
     }
 
     private func finish(activating window: AppWindow?) {
@@ -104,6 +111,6 @@ final class SwitchController {
         timer = nil
         hotkeys?.setPanelKeysEnabled(false)
         panel.dismiss()
-        if let window { WindowCycler.activate(window) }
+        if let window { accessibility.async { WindowCycler.activate(window) } }
     }
 }
