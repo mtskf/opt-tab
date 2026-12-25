@@ -24,6 +24,7 @@ enum Design {
     enum Guide {
         static let width: CGFloat = 440
         static let margin: CGFloat = 40
+        static let screenMargin: CGFloat = 24
         static let topMargin: CGFloat = 52
         static let bottomMargin: CGFloat = 32
         static let keyHeight: CGFloat = 76

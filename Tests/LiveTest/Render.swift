@@ -64,13 +64,16 @@ import AppKit
         for (name, mode) in modes {
             setMode(mode)
             for (state, granted) in [("not-granted", false), ("granted", true)] {
-                let view = PermissionGuide.view(isGranted: granted, openSettings: {}, done: {})
-                let window = NSWindow(
-                    contentRect: NSRect(origin: .zero, size: view.fittingSize),
-                    styleMask: .borderless, backing: .buffered, defer: true)
-                window.isReleasedWhenClosed = false
-                window.contentView = view
-                save("guide-\(language)-\(state)-\(name)", png(of: view))
+                for (version, perApp) in [("", true), ("-before-27.3", false)] {
+                    let view = PermissionGuide.view(
+                        isGranted: granted, isPerApp: perApp, openSettings: {}, done: {})
+                    let window = NSWindow(
+                        contentRect: NSRect(origin: .zero, size: view.fittingSize),
+                        styleMask: .borderless, backing: .buffered, defer: true)
+                    window.isReleasedWhenClosed = false
+                    window.contentView = view
+                    save("guide-\(language)-\(state)-\(name)\(version)", png(of: view))
+                }
             }
         }
     }

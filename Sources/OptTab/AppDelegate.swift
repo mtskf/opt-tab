@@ -9,19 +9,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var controller: SwitchController?
     private lazy var guide = PermissionGuide(
-        openSettings: { [weak self] in self?.openSettings() },
+        openSettings: SystemAccess.openSettings,
         onChange: { [weak self] in self?.updateIcon() })
-    /// The last active app other than this one, for the menu commands.
+    /// The last active app other than this one.
     private var lastApp: NSRunningApplication?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         WindowCycler.setMessagingTimeout()
-        controller = SwitchController(onMissingPermission: { [weak self] in
-            self?.updateIcon()
-            self?.guide.show()
-        })
+        controller = SwitchController(
+            targetApp: { [weak self] in self?.targetApp },
+            showGuide: { [weak self] in
+                self?.updateIcon()
+                self?.guide.show(takingFocus: false)
+            })
 
-        lastApp = NSWorkspace.shared.frontmostApplication
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(appActivated),
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
@@ -34,9 +35,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateIcon()
 
         if !AXIsProcessTrusted() {
-            log.error("Accessibility permission is missing")
-            guide.show()
+            log.info("No access to any app yet")
+            guide.show(takingFocus: true)
         }
+    }
+
+    /// Opening the app again, from Finder or Spotlight, leads back to the guide.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guide.show(takingFocus: true)
+        return false
     }
 
     @objc private func appActivated(_ notification: Notification) {
@@ -49,22 +56,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         updateIcon()
         menu.removeAllItems()
-        let trusted = AXIsProcessTrusted()
 
         menu.addItem(label("Next: ⌥⇥    Previous: ⌥⇧⇥"))
         if controller?.hotkeysRegistered != true {
             menu.addItem(label("Hotkeys could not be registered"))
         }
-        menu.addItem(item("Next Window Now", #selector(nextNow), enabled: trusted))
-        menu.addItem(item("Previous Window Now", #selector(previousNow), enabled: trusted))
+        menu.addItem(item("Next Window Now", #selector(nextNow)))
+        menu.addItem(item("Previous Window Now", #selector(previousNow)))
         menu.addItem(.separator())
         menu.addItem(item("Include Minimised Windows", #selector(toggleMinimised),
                           on: SettingsStore.includeMinimised))
         menu.addItem(item("Launch at Login", #selector(toggleLogin),
                           on: SMAppService.mainApp.status == .enabled))
         menu.addItem(.separator())
-        menu.addItem(item(
-            trusted ? "Accessibility: Allowed" : "Accessibility: Not Allowed…", #selector(showGuide)))
+        if SystemAccess.isPerApp {
+            menu.addItem(item("Allow for All Apps…", #selector(allowAllApps),
+                              on: SystemAccess.isAllowed(bundleID: nil)))
+            menu.addItem(item("OptTab Guide…", #selector(showGuide)))
+        } else {
+            menu.addItem(item(
+                AXIsProcessTrusted() ? "Accessibility: Allowed" : "Accessibility: Not Allowed…",
+                #selector(showGuide)))
+        }
         menu.addItem(.separator())
         menu.addItem(item("Quit OptTab", #selector(quit)))
     }
@@ -75,28 +88,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
-    private func item(
-        _ title: String, _ action: Selector, enabled: Bool = true, on: Bool = false
-    ) -> NSMenuItem {
-        let item = NSMenuItem(title: L10n.text(title), action: enabled ? action : nil, keyEquivalent: "")
+    private func item(_ title: String, _ action: Selector, on: Bool = false) -> NSMenuItem {
+        let item = NSMenuItem(title: L10n.text(title), action: action, keyEquivalent: "")
         item.target = self
         item.state = on ? .on : .off
         return item
     }
 
     private func updateIcon() {
-        let ready = AXIsProcessTrusted() && controller?.hotkeysRegistered == true
+        // Where access is given app by app, having none yet is not a fault.
+        let ready = (SystemAccess.isPerApp || AXIsProcessTrusted())
+            && controller?.hotkeysRegistered == true
         statusItem?.button?.image = ready ? Glyph.menuBarImage() : NSImage(
             systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
         statusItem?.button?.setAccessibilityLabel("OptTab")
     }
 
-    @objc private func nextNow() { controller?.switchNow(.next, in: targetApp) }
-    @objc private func previousNow() { controller?.switchNow(.previous, in: targetApp) }
+    @objc private func nextNow() { controller?.switchNow(.next) }
+    @objc private func previousNow() { controller?.switchNow(.previous) }
 
     private var targetApp: NSRunningApplication? {
-        let front = NSWorkspace.shared.frontmostApplication
-        return front == .current ? lastApp : front
+        let workspace = NSWorkspace.shared
+        guard workspace.frontmostApplication == .current else { return workspace.frontmostApplication }
+        // Before any other app was activated: a menu bar app does not take over the menu bar.
+        let app = lastApp ?? workspace.menuBarOwningApplication
+        return app == .current ? nil : app
     }
 
     @objc private func toggleMinimised() {
@@ -123,13 +139,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Permission
 
-    @objc private func showGuide() { guide.show() }
+    @objc private func showGuide() { guide.show(takingFocus: true) }
 
-    private func openSettings() {
-        // Asking with the prompt makes macOS add this app to the list, so it can be switched on.
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-        let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        if let url = URL(string: pane) { NSWorkspace.shared.open(url) }
+    @objc private func allowAllApps() {
+        guard #available(macOS 27.3, *) else { return }
+        if SystemAccess.isAllowed(bundleID: nil) {
+            SystemAccess.openSettings()
+        } else {
+            SystemAccess.ask(bundleID: nil)
+        }
     }
 }

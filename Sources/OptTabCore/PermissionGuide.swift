@@ -1,11 +1,12 @@
 import AppKit
 
-/// Explains how to grant the Accessibility permission, and notices when it is granted.
+/// Explains the permission, and notices when it is granted. It never activates this app, so
+/// Option+Tab keeps working on the app behind it.
 @MainActor
 public final class PermissionGuide: NSObject, NSWindowDelegate {
     private let openSettings: () -> Void
     private let onChange: () -> Void
-    private var window: NSWindow?
+    private var window: NSPanel?
     private var timer: Timer?
     private var isGranted = false
 
@@ -16,19 +17,33 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
     }
 
     /// Opens the guide, or brings the open one to the front.
-    public func show() {
+    public func show(takingFocus: Bool) {
         if window == nil {
             isGranted = AXIsProcessTrusted()
             let window = Self.makeWindow()
             window.delegate = self
             window.contentView = makeView()
             window.setContentSize(window.contentView?.fittingSize ?? .zero)
-            window.center()
+            // Away from the centre, where macOS shows its questions.
+            if let screen = NSScreen.main?.visibleFrame {
+                window.setFrameTopLeftPoint(NSPoint(
+                    x: screen.maxX - window.frame.width - Design.Guide.screenMargin,
+                    y: screen.maxY - Design.Guide.screenMargin))
+            }
             self.window = window
+            updateLevel()
             startChecking()
         }
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        if takingFocus {
+            window?.makeKeyAndOrderFront(nil)
+        } else {
+            window?.orderFrontRegardless()
+        }
+    }
+
+    /// Stays above System Settings while the permission is missing.
+    private func updateLevel() {
+        window?.level = isGranted ? .normal : .floating
     }
 
     public func windowWillClose(_ notification: Notification) {
@@ -39,25 +54,30 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
 
     /// The window without its permission check, for the review images.
     public static func view(
-        isGranted: Bool, openSettings: @escaping () -> Void, done: @escaping () -> Void
+        isGranted: Bool, isPerApp: Bool, openSettings: @escaping () -> Void,
+        done: @escaping () -> Void
     ) -> NSView {
-        GuideView(isGranted: isGranted, action: isGranted ? done : openSettings)
+        GuideView(isGranted: isGranted, isPerApp: isPerApp, openSettings: openSettings, done: done)
     }
 
-    private static func makeWindow() -> NSWindow {
-        let window = NSWindow(
-            contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView],
+    private static func makeWindow() -> NSPanel {
+        let window = NSPanel(
+            contentRect: .zero,
+            styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered, defer: true)
         window.title = "OptTab"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
         return window
     }
 
     private func makeView() -> NSView {
-        Self.view(isGranted: isGranted, openSettings: openSettings) { [weak self] in
+        Self.view(
+            isGranted: isGranted, isPerApp: SystemAccess.isPerApp, openSettings: openSettings
+        ) { [weak self] in
             self?.window?.close()
         }
     }
@@ -75,6 +95,7 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
         let granted = AXIsProcessTrusted()
         guard granted != isGranted, let window else { return }
         isGranted = granted
+        updateLevel()
         onChange()
 
         let view = makeView()
@@ -88,7 +109,7 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
             window.animator().setFrame(frame, display: true)
             view.animator().alphaValue = 1
         }
-        let status = granted ? "Accessibility is allowed" : "Waiting for permission"
+        let status = granted ? "Access is allowed" : "Waiting for permission"
         NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
             .announcement: L10n.text(status),
             .priority: NSAccessibilityPriorityLevel.high.rawValue,
@@ -98,11 +119,16 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
 
 private final class GuideView: NSView {
     private typealias Metrics = Design.Guide
-    private let action: () -> Void
+    private let openSettings: () -> Void
+    private let done: () -> Void
     private static let textWidth = Metrics.width - 2 * Metrics.margin
 
-    init(isGranted: Bool, action: @escaping () -> Void) {
-        self.action = action
+    init(
+        isGranted: Bool, isPerApp: Bool, openSettings: @escaping () -> Void,
+        done: @escaping () -> Void
+    ) {
+        self.openSettings = openSettings
+        self.done = done
         super.init(frame: .zero)
 
         let keys = NSStackView(views: [
@@ -117,16 +143,21 @@ private final class GuideView: NSView {
         keys.setAccessibilityLabel(L10n.text("Option key and Tab key"))
 
         let headline = Self.text(
-            isGranted ? "OptTab is ready" : "Allow OptTab to switch windows",
+            isGranted ? "OptTab is ready"
+                : isPerApp ? "Welcome to OptTab" : "Allow OptTab to switch windows",
             size: Metrics.headlineSize, weight: .semibold)
         let message = Self.text(
             isGranted ? "Hold Option and press Tab to switch windows"
+                : isPerApp
+                ? "Press Option+Tab in any app. The first time, macOS asks whether OptTab may control that app."
                 : "OptTab needs Accessibility access to list and switch the current app's windows.",
             size: Metrics.bodySize, secondary: true)
         let status = Self.status(isGranted: isGranted)
+        // Before macOS 27.3 the user has to act in System Settings; since then macOS asks.
+        let needsSettings = !isGranted && !isPerApp
         let button = NSButton(
-            title: L10n.text(isGranted ? "Done" : "Open System Settings"),
-            target: self, action: #selector(pressed))
+            title: L10n.text(needsSettings ? "Open System Settings" : "Done"), target: self,
+            action: needsSettings ? #selector(openSettingsPressed) : #selector(donePressed))
         button.controlSize = .large
         button.bezelColor = .controlAccentColor
         button.keyEquivalent = "\r"
@@ -143,13 +174,23 @@ private final class GuideView: NSView {
         add(keys, after: 0)
         add(headline, after: 28)
         add(message, after: 8)
-        if !isGranted { add(Self.steps(), after: 24) }
+        if needsSettings { add(Self.steps(), after: 24) }
         add(status, after: 24)
         add(button, after: 16)
-        if !isGranted {
+        if isPerApp {
+            if isGranted {
+                add(Self.text(
+                    "In each new app, macOS asks for your permission first.",
+                    size: Metrics.footnoteSize, secondary: true), after: 24)
+            }
+            add(settingsLink(), after: isGranted ? 8 : 24)
+        }
+        if needsSettings {
             add(Self.text(
                 "Already on but not working, for example after a rebuild? Remove OptTab from the list and add it again.",
                 size: Metrics.footnoteSize, secondary: true), after: 24)
+        }
+        if !isGranted {
             add(Self.text(
                 "OptTab needs no Screen Recording or Input Monitoring permission and has no network code.",
                 size: Metrics.footnoteSize, secondary: true), after: 8)
@@ -173,7 +214,21 @@ private final class GuideView: NSView {
         bounds.fill()
     }
 
-    @objc private func pressed() { action() }
+    @objc private func openSettingsPressed() { openSettings() }
+    @objc private func donePressed() { done() }
+
+    private func settingsLink() -> NSButton {
+        let title = L10n.text("No question, or access denied? Open System Settings")
+        let link = NSButton(title: title, target: self, action: #selector(openSettingsPressed))
+        link.isBordered = false
+        link.attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: Metrics.footnoteSize),
+            .foregroundColor: NSColor.labelColor,
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
+        ])
+        link.alphaValue = Design.secondaryAlpha
+        return link
+    }
 
     private static func text(
         _ key: String, size: CGFloat, weight: NSFont.Weight = .regular, secondary: Bool = false,
@@ -217,7 +272,7 @@ private final class GuideView: NSView {
         let icon = NSImageView(image: symbol)
         icon.contentTintColor = .labelColor
         let label = NSTextField.label(
-            L10n.text(isGranted ? "Accessibility is allowed" : "Waiting for permission"),
+            L10n.text(isGranted ? "Access is allowed" : "Waiting for permission"),
             size: Metrics.bodySize, weight: .medium)
         let row = NSStackView(views: [icon, label])
         row.spacing = 6

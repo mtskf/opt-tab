@@ -37,11 +37,11 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
 
     /// Title to minimised state, for standard windows only.
     func state() -> [String: Bool] {
-        let all = WindowCycler.windows(pid: pid)?.all ?? []
+        let all = (try? WindowCycler.windows(pid: pid))?.all ?? []
         return Dictionary(all.map { (WindowCycler.title(of: $0), $0.isMinimised) }) { a, _ in a }
     }
     func window(_ title: String) -> AppWindow? {
-        WindowCycler.windows(pid: pid)?.all.first { WindowCycler.title(of: $0) == title }
+        (try? WindowCycler.windows(pid: pid))?.all.first { WindowCycler.title(of: $0) == title }
     }
 
     let initial = ["W1": false, "W2": false, "W3": true, "W4": true]
@@ -49,7 +49,7 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
 
     // Moving the selection through the whole list must not touch any window.
     var selection = SwitchState<AppWindow>()
-    if let read = WindowCycler.windows(pid: pid) {
+    if let read = try? WindowCycler.windows(pid: pid) {
         let began = selection.begin(
             pid: pid, windows: read.all, focused: read.focused, direction: .next,
             includeMinimised: true, now: 0, isMinimised: \.isMinimised)
@@ -70,13 +70,13 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
     check("only that window is restored", wait { state() == restored }, "\(state())")
     RunLoop.current.run(until: Date().addingTimeInterval(1))
     check("others still keep their state", state() == restored, "\(state())")
-    let focusedTitle = WindowCycler.windows(pid: pid)?.focused.map(WindowCycler.title(of:))
+    let focusedTitle = (try? WindowCycler.windows(pid: pid))?.focused.map(WindowCycler.title(of:))
     check("it is the current window", focusedTitle == "W3", "focused=\(focusedTitle ?? "none")")
 
     if let target = window("W1") {
         check("activate a normal window", WindowCycler.activate(target))
         check("it becomes current", wait {
-            WindowCycler.windows(pid: pid)?.focused.map(WindowCycler.title(of:)) == "W1"
+            (try? WindowCycler.windows(pid: pid))?.focused.map(WindowCycler.title(of:)) == "W1"
         })
     }
 
@@ -86,7 +86,7 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
     if let closing {
         check("activating a closed window fails safely", !WindowCycler.activate(closing))
     }
-    if let read = WindowCycler.windows(pid: pid) {
+    if let read = try? WindowCycler.windows(pid: pid) {
         let began = selection.begin(
             pid: pid, windows: read.all, focused: read.focused, direction: .next,
             includeMinimised: true, now: 0, isMinimised: \.isMinimised)
@@ -95,13 +95,16 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
 
     try? input.fileHandleForWriting.close()
     fixture.waitUntilExit()
-    check("a quit app is a no-op", WindowCycler.windows(pid: pid) == nil)
+    check("a quit app is a no-op", (try? WindowCycler.windows(pid: pid)) == nil)
     let requests = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         .split(separator: "\n")
     check("fixture was asked to make the chosen windows key",
           requests.contains("key W3") && requests.last == "key W1", "\(requests)")
     let userAppNow = NSWorkspace.shared.frontmostApplication?.processIdentifier
     print("INFO frontmost app unchanged: \(userApp == userAppNow)")
+    // Checks only, without the prompt, so macOS asks nothing.
+    print("INFO this process may control all apps: \(SystemAccess.isAllowed(bundleID: nil)),",
+          "an app that does not exist: \(SystemAccess.isAllowed(bundleID: "local.opttab.none"))")
     print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
     exit(failures == 0 ? 0 : 1)
 }

@@ -23,14 +23,20 @@ public enum WindowCycler {
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
     }
 
-    /// The app's standard windows, and the one the user is on. Nil if the app cannot be read.
-    public static func windows(pid: pid_t) -> (all: [AppWindow], focused: AppWindow?)? {
+    public enum ReadError: Error {
+        /// This app may not control the target app.
+        case notAllowed
+        case failed
+    }
+
+    /// The app's standard windows, and the one the user is on.
+    public static func windows(pid: pid_t) throws -> (all: [AppWindow], focused: AppWindow?) {
         let app = AXUIElementCreateApplication(pid)
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
         guard error == .success, let elements = value as? [AXUIElement] else {
             log.error("Reading windows of pid \(pid) failed: AXError \(error.rawValue)")
-            return nil
+            throw error == .apiDisabled ? ReadError.notAllowed : .failed
         }
         let all = elements
             .map { AppWindow(element: $0, isMinimised: isMinimised($0)) }

@@ -10,15 +10,19 @@ final class SwitchController {
     private var state = SwitchState<AppWindow>()
     private var timer: Timer?
     private var hotkeys: HotkeyManager?
-    private let onMissingPermission: () -> Void
+    private let targetApp: () -> NSRunningApplication?
+    private let showGuide: () -> Void
+    private var gate = AccessGate()
     /// Off the main thread, so that a slow app cannot freeze the panel's fade.
     /// Serial, so that a new switch sees the result of the last one.
     private let accessibility = DispatchQueue(label: "local.opttab.accessibility", qos: .userInteractive)
 
     var hotkeysRegistered: Bool { hotkeys?.isRegistered ?? false }
 
-    init(onMissingPermission: @escaping () -> Void) {
-        self.onMissingPermission = onMissingPermission
+    /// `showGuide` must not take keyboard focus: a macOS question may be open.
+    init(targetApp: @escaping () -> NSRunningApplication?, showGuide: @escaping () -> Void) {
+        self.targetApp = targetApp
+        self.showGuide = showGuide
         hotkeys = HotkeyManager { [weak self] in self?.handle($0) }
         panel.onClick = { [weak self] index in
             guard let self, let window = state.choose(index) else { return }
@@ -27,8 +31,8 @@ final class SwitchController {
     }
 
     /// Switches without the panel. Used by the menu, where Option is not held.
-    func switchNow(_ direction: Direction, in app: NSRunningApplication?) {
-        guard let app, begin(direction, in: app), let window = state.commit() else { return }
+    func switchNow(_ direction: Direction) {
+        guard let app = targetApp(), begin(direction, in: app), let window = state.commit() else { return }
         finish(activating: window)
     }
 
@@ -38,7 +42,21 @@ final class SwitchController {
             let direction: Direction = action == .next ? .next : .previous
             if state.isActive {
                 move(direction)
-            } else if let app = NSWorkspace.shared.frontmostApplication, begin(direction, in: app) {
+                return
+            }
+            // Give up keyboard focus if the guide has it, or typing would stay there.
+            if let guide = NSApp.keyWindow, guide.styleMask.contains(.nonactivatingPanel) {
+                guide.orderOut(nil)
+                guide.orderFrontRegardless()
+            }
+            if let app = targetApp(), begin(direction, in: app) {
+                guard app.isActive else {
+                    // OptTab itself is in front, for example just after it was opened. Hand
+                    // over to the app the user came from; the next press switches there.
+                    state.cancel()
+                    app.activate()
+                    return
+                }
                 hotkeys?.setPanelKeysEnabled(true)
                 startTimer()
                 tick()
@@ -52,19 +70,55 @@ final class SwitchController {
     }
 
     private func begin(_ direction: Direction, in app: NSRunningApplication) -> Bool {
-        guard AXIsProcessTrusted() else {
-            log.error("Accessibility permission is missing")
-            onMissingPermission()
+        guard hasAccess(to: app) else { return false }
+        let pid = app.processIdentifier
+        let windows: (all: [AppWindow], focused: AppWindow?)
+        do {
+            windows = try accessibility.sync { try WindowCycler.windows(pid: pid) }
+        } catch WindowCycler.ReadError.notAllowed {
+            // The app itself refused, although macOS reported access.
+            requestAccess(to: app, isAllowed: false)
+            return false
+        } catch {
             return false
         }
-        let pid = app.processIdentifier
-        guard pid != ProcessInfo.processInfo.processIdentifier,
-              let (windows, focused) = accessibility.sync(execute: { WindowCycler.windows(pid: pid) })
-        else { return false }
         return state.begin(
-            pid: pid, windows: windows, focused: focused, direction: direction,
+            pid: pid, windows: windows.all, focused: windows.focused, direction: direction,
             includeMinimised: SettingsStore.includeMinimised,
             now: ProcessInfo.processInfo.systemUptime, isMinimised: \.isMinimised)
+    }
+
+    private func hasAccess(to app: NSRunningApplication) -> Bool {
+        requestAccess(to: app, isAllowed: SystemAccess.isAllowed(bundleID: app.bundleIdentifier))
+    }
+
+    /// Returns true if access exists. Otherwise the user is led on: to the macOS question for
+    /// this app where there is one, or else to the guide.
+    @discardableResult
+    private func requestAccess(to app: NSRunningApplication, isAllowed: Bool) -> Bool {
+        guard #available(macOS 27.3, *) else {
+            if !isAllowed {
+                log.error("Accessibility permission is missing")
+                showGuide()
+            }
+            return isAllowed
+        }
+        let decision = gate.decide(
+            bundleID: app.bundleIdentifier, canAsk: app.activationPolicy == .regular,
+            isAllowed: isAllowed, now: ProcessInfo.processInfo.systemUptime)
+        switch decision {
+        case .allowed: return true
+        case .ask(let bundleID, let again):
+            log.info("Asking for access to \(bundleID, privacy: .public)")
+            SystemAccess.ask(bundleID: bundleID)
+            // macOS may stay silent, for example after a refusal, so offer the way to Settings.
+            if again { showGuide() }
+        case .wait: break
+        case .unavailable:
+            log.error("Cannot ask for access to pid \(app.processIdentifier): no bundle identifier, or not a regular app")
+            showGuide()
+        }
+        return false
     }
 
     private func move(_ direction: Direction) {

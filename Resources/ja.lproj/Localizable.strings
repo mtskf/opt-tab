@@ -11,9 +11,13 @@
 "Open System Settings" = "システム設定を開く";
 "Already on but not working, for example after a rebuild? Remove OptTab from the list and add it again." = "オンなのに動かない場合（再ビルド後など）は、リストから OptTab を削除して追加し直してください。";
 "OptTab needs no Screen Recording or Input Monitoring permission and has no network code." = "画面収録や入力監視の許可は不要です。通信するコードも含みません。";
+"Welcome to OptTab" = "OptTab へようこそ";
+"Press Option+Tab in any app. The first time, macOS asks whether OptTab may control that app." = "どのアプリでも Option+Tab を押してください。初回は、OptTab がそのアプリを制御してよいか macOS が確認します。";
+"In each new app, macOS asks for your permission first." = "新しいアプリでは、最初に macOS が許可を確認します。";
+"No question, or access denied? Open System Settings" = "確認が出ない、または拒否した場合: システム設定を開く";
 "OptTab is ready" = "準備ができました";
 "Hold Option and press Tab to switch windows" = "Option を押しながら Tab でウィンドウを切り替えます";
-"Accessibility is allowed" = "アクセシビリティは許可されています";
+"Access is allowed" = "許可されています";
 "Done" = "完了";
 "Option key and Tab key" = "Option キーと Tab キー";
 
@@ -25,4 +29,6 @@
 "Launch at Login" = "ログイン時に起動";
 "Accessibility: Allowed" = "アクセシビリティ: 許可済み";
 "Accessibility: Not Allowed…" = "アクセシビリティ: 未許可…";
+"Allow for All Apps…" = "すべてのアプリで許可…";
+"OptTab Guide…" = "OptTab ガイド…";
 "Quit OptTab" = "OptTab を終了";

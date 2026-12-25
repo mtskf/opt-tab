@@ -38,14 +38,33 @@ This package does not set those paths.
 
 ## Permission
 
-1. Move `build/OptTab.app` to `/Applications` and open it.
-2. A guide opens. Choose Open System Settings and turn on OptTab under Privacy & Security >
-   Accessibility. macOS may also show its own dialog.
-3. Go back to the guide. It notices the permission within about a second. Choose Done: the
-   shortcut does nothing while the guide itself is the front window.
+Move `build/OptTab.app` to `/Applications` and open it. A short guide opens.
 
-The guide also opens when you press ⌥⇥ without the permission, and from the Accessibility item in
-the menu.
+### macOS 27.3 and later
+
+Press ⌥⇥ in any app. If OptTab may not control that app yet, macOS is asked about that app only;
+answer the question and press ⌥⇥ again. Per app is the default because it gives OptTab less access.
+
+- Allow for All Apps… in the menu asks for the broad permission instead. macOS calls it System &
+  App Protection Override and warns that it gives full control of the Mac and access to all data.
+  OptTab does not need it; it only saves answering for each app.
+- If no question appears, or you refused, the guide has a link to the settings. An app you refused
+  is asked about again when you press ⌥⇥ there after 10 seconds.
+- Unconfirmed: third-party reports say that access to one app may first last only 24 hours, and can
+  be changed to At Any Time in the settings.
+- An app without a bundle identifier cannot be allowed on its own. OptTab shows the guide instead.
+
+### Before macOS 27.3
+
+The permission covers all apps. Choose Open System Settings in the guide and turn on OptTab under
+Privacy & Security > Accessibility. The guide notices this within about a second.
+
+### If the guide is closed
+
+Open OptTab again from Finder or Spotlight, or choose the guide in the menu. Pressing ⌥⇥ without
+access also leads to the macOS question or to the guide.
+
+### Rebuilding
 
 The default signature is ad hoc. macOS then usually ties the permission to that exact build, so
 expect to grant it again after each rebuild: remove the old entry from the list first. A
@@ -73,8 +92,10 @@ self-signed certificate should avoid this (not tested here):
 
 ## Security
 
-- Accessibility is a powerful permission. macOS does not narrow it: an app that has it can read
-  the contents of other apps' windows and control them.
+- Accessibility access is powerful: an app that has it can read the contents of the apps it covers
+  and control them. macOS does not narrow it to what OptTab does. From macOS 27.3 it can be limited
+  to single apps, which is what OptTab asks for. The broad permission, and the only one before 27.3,
+  covers every app, and also lets an app see what is on screen and what you type.
 - OptTab uses it to read the front app's window list, and each window's type, title, minimised and
   main state, and which one is focused; and to restore, make main and raise the window you choose.
 - Titles are read when the panel opens and dropped when it closes. They are not logged, stored or
@@ -110,9 +131,12 @@ VS Code:
 7. Quit the app, or close a window, while the panel is open: the panel goes away or the switch does
    nothing.
 8. Switch between light and dark mode while OptTab runs: the panel follows.
-9. Open OptTab without the permission: the guide appears, OptTab is in the Accessibility list after
-   you choose the button, and the guide changes when you turn it on. Turn the permission off again:
-   ⌥⇥ switches nothing and opens the guide.
+9. Open OptTab without any access: the guide appears. On macOS 27.3 or later, press ⌥⇥ in an app:
+   macOS asks about that app only, the guide does not cover the question, and ⌥⇥ works after you
+   allow it. Refuse in another app: ⌥⇥ asks again after 10 seconds and shows the guide. Remove the
+   access in the settings: ⌥⇥ asks again.
+   Close the guide, then open OptTab again from Finder: the guide returns.
+   Click the guide, then switch with ⌥⇥: typing goes to the chosen window, not to the guide.
 10. Turn on Reduce Motion, Reduce Transparency and Increase Contrast in turn, and check the panel.
 11. Use the guide with the keyboard only, and with VoiceOver.
 12. Turn on Launch at Login, then log out and in.
