@@ -19,6 +19,7 @@ final class SwitchController {
     private var timer: Timer?
     private var hotkeys: Hotkeys?
     private let targetApp: () -> NSRunningApplication?
+    private let isAllowed: (_ bundleID: String?) -> Bool
     private let showGuide: (NSRunningApplication, _ refused: Bool) -> Void
     private let appAnswered: (NSRunningApplication) -> Void
     private let showMenu: (NSPoint) -> Void
@@ -41,11 +42,13 @@ final class SwitchController {
         appAnswered: @escaping (NSRunningApplication) -> Void,
         showMenu: @escaping (NSPoint) -> Void,
         makeHotkeys: (@escaping (HotkeyManager.Action) -> Void) -> Hotkeys = HotkeyManager.init,
+        isAllowed: @escaping (_ bundleID: String?) -> Bool = { SystemAccess.isAllowed(bundleID: $0) },
         activate: @escaping @Sendable (AppWindow) -> Void = { _ = WindowCycler.activate($0) },
         readWindows: @escaping ReadWindows = { try WindowCycler.windows(pid: $0, seen: &$1) },
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     ) {
         self.targetApp = targetApp
+        self.isAllowed = isAllowed
         self.showGuide = showGuide
         self.appAnswered = appAnswered
         self.showMenu = showMenu
@@ -106,7 +109,7 @@ final class SwitchController {
     }
 
     private func begin(_ direction: Direction, in app: NSRunningApplication) -> Bool {
-        guard SystemAccess.isAllowed(bundleID: app.bundleIdentifier) else {
+        guard isAllowed(app.bundleIdentifier) else {
             explainMissingAccess(to: app, refused: false)
             return false
         }

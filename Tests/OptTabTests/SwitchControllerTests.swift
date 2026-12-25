@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import os
 import Testing
 @testable import OptTab
@@ -18,10 +19,12 @@ final class SwitchControllerTests {
     private let hotkeys = RecordedHotkeys()
     private let activated = OSAllocatedUnfairLock(initialState: [AppWindow]())
     private var menus: [NSPoint] = []
+    private var target: NSRunningApplication?
     private lazy var controller = SwitchController(
-        targetApp: { nil }, showGuide: { _, _ in }, appAnswered: { _ in },
+        targetApp: { [weak self] in self?.target }, showGuide: { _, _ in }, appAnswered: { _ in },
         showMenu: { [weak self] in self?.menus.append($0) },
         makeHotkeys: { [hotkeys] in hotkeys.press = $0; return hotkeys },
+        isAllowed: { _ in true },
         activate: { [activated] window in activated.withLock { $0.append(window) } },
         readWindows: { [reads] pid, seen in try reads.read(pid, &seen) }, now: { [reads] in reads.time })
 
@@ -48,6 +51,18 @@ final class SwitchControllerTests {
     }
 
     private let reads = Reads()
+
+    /// The app that the user came from, while OptTab is in front.
+    private final class AppBehind: NSRunningApplication, @unchecked Sendable {
+        var activations = 0
+        override var processIdentifier: pid_t { 1 }
+        override var bundleIdentifier: String? { nil }
+        override var isActive: Bool { false }
+        override func activate(options: NSApplication.ActivationOptions = []) -> Bool {
+            activations += 1
+            return true
+        }
+    }
 
     /// The app that the switch is in, whatever is really in front.
     private let app = pid_t(1)
@@ -228,7 +243,36 @@ final class SwitchControllerTests {
 
     /// Option is already up while the message of a quick tap shows. The arrows keep to Option: only Esc has a use.
     @Test func escapeAloneIsTakenWithoutOption() {
-        #expect(HotkeyManager.panelKeys.filter { $0.modifiers == 0 }.map(\.action) == [.cancel])
+        let alone = HotkeyManager.panelKeys.filter { $0.modifiers == 0 }
+        #expect(alone.map(\.action) == [.cancel])
+        #expect(alone.map(\.keyCode) == [kVK_Escape])
+    }
+
+    /// OptTab is in front: the first press only goes back to the other app, whether or not that has windows.
+    @Test(arguments: [true, false])
+    func theFirstPressInOptTabGoesBackToTheOtherAppWithoutAPanel(hasWindows: Bool) {
+        _ = NSApplication.shared
+        let behind = AppBehind()
+        target = behind
+        reads.windows = hasWindows ? windows : []
+        _ = controller
+        hotkeys.press(.next)
+        #expect(behind.activations == 1)
+        #expect(!controller.state.isActive)
+        #expect(!controller.panel.isOpen)
+        #expect(hotkeys.panelKeys.isEmpty)
+    }
+
+    /// Nothing is known about the windows then, so nothing happens.
+    @Test func theFirstPressInOptTabStaysThereAfterAnIncompleteRead() {
+        _ = NSApplication.shared
+        let behind = AppBehind()
+        target = behind
+        reads.isComplete = false
+        _ = controller
+        hotkeys.press(.next)
+        #expect(behind.activations == 0)
+        #expect(!controller.state.isActive)
     }
 
     @Test func theGearOpensTheMenuFromTheMessage() throws {
