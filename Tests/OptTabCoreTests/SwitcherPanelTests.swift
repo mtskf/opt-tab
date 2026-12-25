@@ -234,6 +234,37 @@ struct SwitcherPanelTests {
         #expect(texts.contains("Untitled window"))
     }
 
+    /// One line in the place of a title, and nothing that looks like a selection or can be pressed but the gear.
+    @Test func withoutWindowsThePanelSaysSoInTheUsualPlace() throws {
+        prepare(numbered(1))
+        let size = panel.frame.size, place = edges(of: title(of: rows[0])).left
+        prepare([])
+        #expect(texts == ["Editor", "No open windows"])
+        #expect(rows.isEmpty)
+        #expect(gear != nil)
+        #expect(panel.frame.size == size)
+        let message = try #require(labels(in: panel.contentView).last)
+        #expect(edges(of: message).left == place)
+        #expect(message.font == regular)
+        #expect(isFullyVisible(message))
+        #expect(message.superview?.subviews.filter { !$0.isHidden } == [message])
+    }
+
+    @Test func theMessageGoesWhenThereAreWindowsAgain() {
+        prepare([])
+        prepare(numbered(2), selected: 1)
+        #expect(texts == ["Editor", "Window 1", "Window 2"])
+        #expect(rows[0].superview?.subviews.allSatisfy { !$0.isHidden } == true)
+    }
+
+    @Test func thePointerIsOverNoRowWithoutWindows() throws {
+        var rowsSeen: [Int?] = []
+        panel.onPointer = { row, _ in rowsSeen.append(row) }
+        prepare([])
+        try movePointer(to: middle(of: try #require(labels(in: panel.contentView).last)))
+        #expect(rowsSeen == [nil])
+    }
+
     @Test func onlyTheSelectedRowIsMarkedSelected() {
         prepare(numbered(3), selected: 1)
         panel.select(2, animated: false)

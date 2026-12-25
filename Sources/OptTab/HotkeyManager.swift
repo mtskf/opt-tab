@@ -16,7 +16,7 @@ final class HotkeyManager: Hotkeys {
         case next, previous, left, right, up, down, cancel
     }
 
-    private struct Hotkey {
+    struct Hotkey {
         let action: Action
         let keyCode: Int
         let modifiers: Int
@@ -27,7 +27,7 @@ final class HotkeyManager: Hotkeys {
         Hotkey(action: .previous, keyCode: kVK_Tab, modifiers: optionKey | shiftKey),
     ]
     /// Option is held during a switch, and Shift may be, so both are part of the combination.
-    private static let panelKeys = [optionKey, optionKey | shiftKey].flatMap { modifiers in
+    static let panelKeys = [optionKey, optionKey | shiftKey].flatMap { modifiers in
         [
             Hotkey(action: .left, keyCode: kVK_LeftArrow, modifiers: modifiers),
             Hotkey(action: .right, keyCode: kVK_RightArrow, modifiers: modifiers),
@@ -35,7 +35,10 @@ final class HotkeyManager: Hotkeys {
             Hotkey(action: .down, keyCode: kVK_DownArrow, modifiers: modifiers),
             Hotkey(action: .cancel, keyCode: kVK_Escape, modifiers: modifiers),
         ]
-    }
+    } + [
+        // After a quick tap, the panel can say that there is no window while Option is already up.
+        Hotkey(action: .cancel, keyCode: kVK_Escape, modifiers: 0),
+    ]
 
     private static let signature: OSType = 0x4F505442 // "OPTB"
     private let log = Logger(subsystem: "local.opttab", category: "hotkeys")

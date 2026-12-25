@@ -44,7 +44,7 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
     let pid = fixture.processIdentifier
 
     var seen: [AXUIElement] = []
-    func read() throws -> (all: [AppWindow], focused: AppWindow?, behind: AppWindow?) {
+    func read() throws -> WindowCycler.Reading {
         try WindowCycler.windows(pid: pid, seen: &seen)
     }
     /// Title to minimised state, for standard windows only.
@@ -63,10 +63,11 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
     var selection = SwitchState<AppWindow>()
     if let read = require("reading the windows to select from", try? read()) {
         let began = selection.begin(
-            pid: pid, windows: read.all, focused: read.focused, direction: .next,
+            pid: pid, windows: read.all, focused: read.focused, isComplete: read.isComplete, direction: .next,
             includeMinimised: true, now: 0, isMinimised: \.isMinimised)
         var visited = Set<String>()
-        if began {
+        // A switch also begins without windows, to say so.
+        if !selection.windows.isEmpty {
             for _ in 0..<4 {
                 visited.insert(WindowCycler.title(of: selection.windows[selection.selectedIndex]))
                 selection.move(.next)

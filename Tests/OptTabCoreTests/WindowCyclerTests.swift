@@ -52,7 +52,7 @@ struct WindowCyclerTests {
     /// A first read, with no windows seen before.
     private func readWindows(
         _ reader: WindowCycler.Reader
-    ) throws -> (all: [AppWindow], focused: AppWindow?, behind: AppWindow?) {
+    ) throws -> WindowCycler.Reading {
         var seen: [AXUIElement] = []
         return try WindowCycler.windows(pid: 1, seen: &seen, reader: reader)
     }
@@ -168,6 +168,38 @@ struct WindowCyclerTests {
         #expect { try readWindows(app.reader) } throws: {
             if case WindowCycler.ReadError.notAllowed = $0 { true } else { false }
         }
+    }
+
+    // MARK: Whether all windows are known
+
+    /// Without windows, only a complete read can say that there are none.
+    @Test func aReadWithoutFailuresIsComplete() throws {
+        #expect(try readWindows(FakeApp().reader).isComplete)
+        let app = FakeApp()
+        app.dialogs = [0, 1, 2]
+        let read = try readWindows(app.reader)
+        #expect(read.all.isEmpty)
+        #expect(read.isComplete)
+    }
+
+    /// Each can hide a window: one that is here, or one on another Space.
+    @Test(arguments: [
+        (kAXSubroleAttribute, .cannotComplete, 0.01), (kAXSubroleAttribute, .apiDisabled, 0),
+        ("AXFullScreen", .cannotComplete, 1), (kAXMenuBarAttribute, .cannotComplete, 1),
+        (kAXMenuBarAttribute, .cannotComplete, 0.01),
+    ] as [(String, AXError, TimeInterval)])
+    func aFailureMakesTheReadIncomplete(attribute: String, error: AXError, after: TimeInterval) throws {
+        let app = FakeApp()
+        app.failures[attribute] = .init(error: error, after: after)
+        #expect(try !readWindows(app.reader).isComplete)
+    }
+
+    /// An app without a menu bar, or an element without the attribute, is nothing unusual.
+    @Test(arguments: [AXError.noValue, .attributeUnsupported, .invalidUIElement])
+    func aMissingAttributeKeepsTheReadComplete(error: AXError) throws {
+        let app = FakeApp()
+        app.failures[kAXMenuBarAttribute] = .init(error: error, after: 0)
+        #expect(try readWindows(app.reader).isComplete)
     }
 
     // MARK: Slow answers

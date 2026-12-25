@@ -16,8 +16,9 @@ is in English or Japanese, following the system language, with English for any o
 | Release ⌥, or click | Switch to the window, restoring it if minimised |
 | Esc | Cancel |
 
-A quick ⌥⇥ tap switches without showing the panel. [How it works](docs/how-it-works.md) has the order of
-the windows and other details. To work on OptTab, see [Development](docs/development.md).
+A quick ⌥⇥ tap switches without showing the panel. In an app without open windows, the panel
+says so. [How it works](docs/how-it-works.md) has the order of the windows and other details. To work on
+OptTab, see [Development](docs/development.md).
 
 ## Install
 
@@ -102,8 +103,9 @@ If the keys still do nothing, [these checks](docs/development.md#if-the-keys-do-
   app stores two settings: whether to include minimised windows, and whether to show the menu bar icon.
   macOS also remembers for the app whether that icon is visible.
 - Hotkeys are registered with the system, which reports only those combinations. Esc and the four arrow
-  keys are registered only during a switch, and the Option key state is read only during a switch. There
-  is no event tap and no keyboard monitoring.
+  keys are registered only during a switch, and the Option key state is read only during a switch. When
+  the panel says that there are no open windows, that lasts until it closes. There is no event tap and
+  no keyboard monitoring.
 - The pointer's position is read once when the panel opens. After that, macOS reports its movement to
   the panel only while it is over the panel. The mouse is not monitored elsewhere.
 - There is no network code, third-party code, shell execution or AppleScript.

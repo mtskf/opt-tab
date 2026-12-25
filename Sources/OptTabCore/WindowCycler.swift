@@ -63,19 +63,31 @@ public enum WindowCycler {
         case failed
     }
 
+    /// `isComplete` is false if something could not be read, so that a window may be missing from `all`.
+    public typealias Reading = (
+        all: [AppWindow], focused: AppWindow?, behind: AppWindow?, isComplete: Bool)
+
     /// The app's standard windows, and the one the user is on. If that is something that is not in the
     /// list, such as a dialog, `focused` is nil and `behind` is the app's main window.
     /// macOS lists only the windows of this Space. The others are found through `seen`, the windows of this
     /// app that earlier reads returned, which this read updates, and through the app's Window menu.
     public static func windows(
         pid: pid_t, seen: inout [AXUIElement]
-    ) throws -> (all: [AppWindow], focused: AppWindow?, behind: AppWindow?) {
+    ) throws -> Reading {
         try windows(pid: pid, seen: &seen, reader: .system)
     }
 
     static func windows(
         pid: pid_t, seen: inout [AXUIElement], reader: Reader
-    ) throws -> (all: [AppWindow], focused: AppWindow?, behind: AppWindow?) {
+    ) throws -> Reading {
+        var hasFailure = false, gaveUp = false
+        let copy = reader.copy
+        var reader = reader
+        reader.copy = { element, name in
+            let answer = copy(element, name)
+            if !isOrdinary(answer.error) { hasFailure = true }
+            return answer
+        }
         let app = AXUIElementCreateApplication(pid)
         let (error, value) = reader.copy(app, kAXWindowsAttribute)
         guard error == .success, let elements = value as? [AXUIElement] else {
@@ -98,7 +110,8 @@ public enum WindowCycler {
                 marked[index].isFullScreen = try isFullScreen(marked[index].element, reader)
             }
             away = try windowsElsewhere(
-                app, here: marked, listed: elements, focused: focusedElement, seen: seen, reader)
+                app, here: marked, listed: elements, focused: focusedElement, seen: seen,
+                gaveUp: &gaveUp, reader)
             here = marked
             seen = (here + away.filter { $0.menuTitle == nil }).map(\.element)
         } catch {
@@ -110,15 +123,17 @@ public enum WindowCycler {
             pid \(pid): \(elements.count) windows, \(all.count) listed, \(away.count) on other Spaces, \
             \(all.filter(\.isMinimised).count) minimised
             """)
+        let isComplete = !hasFailure && !gaveUp
         // Without an answer about the focus, the main window is the best guess for it.
-        return focusedElement == nil ? (all, focused ?? main, nil) : (all, focused, main)
+        return focusedElement == nil ? (all, focused ?? main, nil, isComplete) : (all, focused, main, isComplete)
     }
 
     /// The windows that macOS did not list: those seen before that still exist, then those that only the
     /// Window menu has. `listed` is all that macOS did list, with the dialogs that are not in `here`.
+    /// Sets `gaveUp` if reading the menu took too long.
     private static func windowsElsewhere(
         _ app: AXUIElement, here: [AppWindow], listed: [AXUIElement], focused: AXUIElement?,
-        seen: [AXUIElement], _ reader: Reader
+        seen: [AXUIElement], gaveUp: inout Bool, _ reader: Reader
     ) throws -> [AppWindow] {
         var away: [AppWindow] = []
         // An app also reports its focused window when that is on another Space.
@@ -131,7 +146,9 @@ public enum WindowCycler {
             window.isOnOtherSpace = true
             away.append(window)
         }
-        let menu = try windowMenu(of: app, within: menuTimeLimit, reader)
+        let readMenu = try windowMenu(of: app, within: menuTimeLimit, reader)
+        if readMenu == nil { gaveUp = true }
+        let menu = readMenu ?? []
         guard !menu.isEmpty || !away.isEmpty else { return [] }
 
         let shown = away + here
@@ -173,11 +190,11 @@ public enum WindowCycler {
     private struct TooSlow: Error {}
 
     /// The items of the app's Window menu that stand for windows, found by what they do, because the name of the
-    /// menu depends on the language. Empty if there are none, or if finding them takes longer than `limit`.
+    /// menu depends on the language. Empty if there are none, nil if finding them takes longer than `limit`.
     /// Nothing is asked after that, but the answer to the last question can still take its own time.
     private static func windowMenu(
         of app: AXUIElement, within limit: TimeInterval, _ reader: Reader
-    ) throws -> [MenuItem] {
+    ) throws -> [MenuItem]? {
         let end = reader.now() + limit
         func inTime<T>(_ request: @autoclosure () throws -> T) throws -> T {
             guard reader.now() < end else { throw TooSlow() }
@@ -202,6 +219,7 @@ public enum WindowCycler {
             }
         } catch is TooSlow {
             log.info("Looking for the Window menu took too long")
+            return nil
         }
         return []
     }
@@ -313,6 +331,11 @@ public enum WindowCycler {
         CFGetTypeID(value) == AXUIElementGetTypeID() ? (value as! AXUIElement) : nil
     }
 
+    /// A window that was closed, or an attribute that an element does not have, is nothing unusual.
+    private static func isOrdinary(_ error: AXError) -> Bool {
+        [.success, .noValue, .attributeUnsupported, .invalidUIElement].contains(error)
+    }
+
     /// Nil if the attribute cannot be read. Throws only if the app did not answer in time.
     private static func attribute(
         _ element: AXUIElement, _ name: String, _ reader: Reader
@@ -320,8 +343,7 @@ public enum WindowCycler {
         let start = reader.now()
         let (error, value) = reader.copy(element, name)
         let elapsed = reader.now() - start
-        // A window that was closed, or an attribute that an element does not have, is nothing unusual.
-        if ![.success, .noValue, .attributeUnsupported, .invalidUIElement].contains(error) {
+        if !isOrdinary(error) {
             log.error("Reading \(name, privacy: .public) failed: AXError \(error.rawValue)")
         }
         // This error can also come back at once, for other reasons. Only the time taken tells the

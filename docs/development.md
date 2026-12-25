@@ -49,14 +49,15 @@ Open the menu (if its icon is hidden, open OptTab again first): it says so if th
 registered. If it does not, watch the [log](#logs) while pressing ⌥⇥ in an app:
 
 - A line with window counts: the key arrived and the windows were read. With no listed window, or only
-  minimised ones while Include Minimised Windows is off, no panel opens.
+  minimised ones while Include Minimised Windows is off, the panel says No open windows, but not if
+  another line says that something could not be read or took too long.
 - An error: the line names what failed, such as access or an Accessibility call.
 - Nothing: this alone does not show the cause. Try again with an app in front and no panel open. If
   there is still nothing, see [Conflicts](../README.md#conflicts).
 
 ## Manual tests
 
-Automated tests cover the selection logic, including one window and the pointer, which windows of other
+Automated tests cover the selection logic, including one window, no window and the pointer, which windows of other
 Spaces are listed, with a stand-in app, the panel's rows, header, gear, scrolling and size, the menu
 item for the icon, what opening OptTab again does, and restoring and raising the test app's windows.
 They do not cover the keys, the mouse and the system settings below. Items 1 to 4 and the long list in 5
@@ -134,3 +135,10 @@ whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome,
     the pointer still: the selection moves on from that row and does not jump back. Move the pointer off
     the panel: the selection stays. Release ⌥: it switches to the selected window, and typing goes there.
     In a long list, scroll with the pointer still: the row that comes under it is not selected.
+19. Close all Finder windows and click the desktop. Hold ⌥ and press ⇥: the panel shows Finder's name and No
+    open windows, without a highlight or a dot. Press ⇥ and the arrow keys, and click the text: nothing
+    changes. Release ⌥: it closes. Tap ⌥⇥ quickly: it opens, and closes after about a second. Tap ⌥⇥ twice
+    quickly: it opens once and does not flicker. Tap again and press Esc alone, and separately go to another
+    app: it closes at once. Press Esc in that app: it works as usual. Hold ⌥, press ⇥ and click the gear:
+    the menu opens. Repeat the first step in an app whose windows are all minimised, with Include
+    Minimised Windows off. If OptTab was in front, Finder comes back and no panel shows.

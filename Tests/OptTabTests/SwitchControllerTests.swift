@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import os
 import Testing
 @testable import OptTab
@@ -11,16 +12,19 @@ final class SwitchControllerTests {
     private final class RecordedHotkeys: Hotkeys {
         let isRegistered = true
         var panelKeys: [Bool] = []
+        var press: (HotkeyManager.Action) -> Void = { _ in }
         func setPanelKeysEnabled(_ enabled: Bool) { panelKeys.append(enabled) }
     }
 
     private let hotkeys = RecordedHotkeys()
     private let activated = OSAllocatedUnfairLock(initialState: [AppWindow]())
     private var menus: [NSPoint] = []
+    private var target: NSRunningApplication?
     private lazy var controller = SwitchController(
-        targetApp: { nil }, showGuide: { _, _ in }, appAnswered: { _ in },
+        targetApp: { [weak self] in self?.target }, showGuide: { _, _ in }, appAnswered: { _ in },
         showMenu: { [weak self] in self?.menus.append($0) },
-        makeHotkeys: { [hotkeys] _ in hotkeys },
+        makeHotkeys: { [hotkeys] in hotkeys.press = $0; return hotkeys },
+        isAllowed: { _ in true },
         activate: { [activated] window in activated.withLock { $0.append(window) } },
         readWindows: { [reads] pid, seen in try reads.read(pid, &seen) }, now: { [reads] in reads.time })
 
@@ -29,21 +33,36 @@ final class SwitchControllerTests {
         var time: TimeInterval = 100
         var duration: TimeInterval = 0
         var windows: [AppWindow] = []
+        var isComplete = true
+        var error: WindowCycler.ReadError?
         /// What each read was given.
         var seen: [[AXUIElement]] = []
 
         func read(
             _ pid: pid_t, _ seen: inout [AXUIElement]
-        ) throws -> (all: [AppWindow], focused: AppWindow?, behind: AppWindow?) {
+        ) throws -> WindowCycler.Reading {
             self.seen.append(seen)
             time += duration
             // A reference that tells the apps and the reads apart.
             seen.append(AXUIElementCreateApplication(pid * 1000 + pid_t(self.seen.count)))
-            return (windows, windows.first, nil)
+            if let error { throw error }
+            return (windows, windows.first, nil, isComplete)
         }
     }
 
     private let reads = Reads()
+
+    /// The app that the user came from, while OptTab is in front.
+    private final class AppBehind: NSRunningApplication, @unchecked Sendable {
+        var activations = 0
+        override var processIdentifier: pid_t { 1 }
+        override var bundleIdentifier: String? { nil }
+        override var isActive: Bool { false }
+        override func activate(options: NSApplication.ActivationOptions = []) -> Bool {
+            activations += 1
+            return true
+        }
+    }
 
     /// The app that the switch is in, whatever is really in front.
     private let app = pid_t(1)
@@ -186,6 +205,92 @@ final class SwitchControllerTests {
         }
         let first = [AXUIElementCreateApplication(one * 1000 + 1)], second = [AXUIElementCreateApplication(two * 1000 + 2)]
         #expect(reads.seen == [[], [], first, second])
+    }
+
+    // MARK: No window
+
+    /// The message in `app` after a quick tap: the panel is open and Option is already up.
+    private func openMessage() throws {
+        #expect(try controller.begin(.next, pid: app))
+        #expect(controller.state.tick(now: reads.time, optionDown: false, frontmostPID: app) == .showPanel)
+        controller.openPanel(
+            titles: [], appName: "Editor", icon: nil,
+            on: NSRect(x: -30000, y: -30000, width: 1000, height: 800))
+    }
+
+    @Test func theMessageStaysForAMomentAndPressingAgainChangesNothing() async throws {
+        try openMessage()
+        for action in [HotkeyManager.Action.next, .previous, .up, .down] { hotkeys.press(action) }
+        controller.tick(optionDown: false, frontmostPID: app)
+        #expect(controller.panel.isOpen)
+        #expect(reads.seen.count == 1)
+        #expect(hotkeys.panelKeys.isEmpty)
+        reads.time += Design.Panel.noWindowsDuration
+        controller.tick(optionDown: false, frontmostPID: app)
+        #expect(!controller.panel.isOpen)
+        #expect(hotkeys.panelKeys == [false])
+        #expect(try await activations().isEmpty)
+    }
+
+    @Test func escapeAndAnotherAppCloseTheMessageAtOnce() throws {
+        try openMessage()
+        hotkeys.press(.cancel)
+        #expect(!controller.panel.isOpen)
+        try openMessage()
+        controller.tick(optionDown: true, frontmostPID: app + 1)
+        #expect(!controller.panel.isOpen)
+    }
+
+    /// Option is already up while the message of a quick tap shows. The arrows keep to Option: only Esc has a use.
+    @Test func escapeAloneIsTakenWithoutOption() {
+        let alone = HotkeyManager.panelKeys.filter { $0.modifiers == 0 }
+        #expect(alone.map(\.action) == [.cancel])
+        #expect(alone.map(\.keyCode) == [kVK_Escape])
+    }
+
+    /// OptTab is in front: the first press only goes back to the other app, whether or not that has windows.
+    @Test(arguments: [true, false])
+    func theFirstPressInOptTabGoesBackToTheOtherAppWithoutAPanel(hasWindows: Bool) {
+        _ = NSApplication.shared
+        let behind = AppBehind()
+        target = behind
+        reads.windows = hasWindows ? windows : []
+        _ = controller
+        hotkeys.press(.next)
+        #expect(behind.activations == 1)
+        #expect(!controller.state.isActive)
+        #expect(!controller.panel.isOpen)
+        #expect(hotkeys.panelKeys.isEmpty)
+    }
+
+    /// Nothing is known about the windows then, so nothing happens.
+    @Test func theFirstPressInOptTabStaysThereAfterAnIncompleteRead() {
+        _ = NSApplication.shared
+        let behind = AppBehind()
+        target = behind
+        reads.isComplete = false
+        _ = controller
+        hotkeys.press(.next)
+        #expect(behind.activations == 0)
+        #expect(!controller.state.isActive)
+    }
+
+    @Test func theGearOpensTheMenuFromTheMessage() throws {
+        try openMessage()
+        try press("Settings")
+        #expect(menus.count == 1)
+        #expect(!controller.panel.isOpen)
+    }
+
+    @Test(arguments: [WindowCycler.ReadError.failed, .notAllowed])
+    func windowsThatCouldNotBeReadAreNotSaidToBeMissing(error: WindowCycler.ReadError) throws {
+        reads.error = error
+        #expect(throws: WindowCycler.ReadError.self) { try self.controller.begin(.next, pid: self.app) }
+        #expect(!controller.state.isActive)
+        reads.error = nil
+        reads.isComplete = false
+        #expect(try !controller.begin(.next, pid: app))
+        #expect(!controller.state.isActive)
     }
 
     @Test func thePointerSelectsTheRowItOpenedOverOnlyAfterItMoved() throws {
