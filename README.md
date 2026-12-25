@@ -90,6 +90,10 @@ If the keys still do nothing, [these checks](docs/development.md#if-the-keys-do-
   that of the app you came from), and each window's type, title, minimised, full screen and main state,
   which one is focused, and the titles of its tabs; and to restore, make main and raise the window you
   choose.
+- In Finder only, when the panel opens, it also reads the names in the path bar of each window (the folders
+  down to the window's own, and a selected file), and the location of the folder that contains the
+  window's. It shows that location in the row and drops it with the titles. It is not logged, stored or
+  sent.
 - It also reads the same app's menus, from the right, until it finds the one that lists the windows. Of
   each menu item it reads only what kind of command it is, and the title and mark of those that stand
   for a window. It presses such an item only if you choose a window that nothing else leads to. Just

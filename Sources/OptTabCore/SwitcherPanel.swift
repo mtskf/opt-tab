@@ -12,20 +12,25 @@ public final class SwitcherPanel: NSPanel {
         let isFullScreen: Bool
         /// The window the user is on, whatever is selected.
         let isCurrent: Bool
+        /// Where the folder of a Finder window is, if that is known.
+        var folder: String?
 
         public init(
-            title: String, ending: String = "", isMinimised: Bool, isFullScreen: Bool = false, isCurrent: Bool
+            title: String, ending: String = "", isMinimised: Bool, isFullScreen: Bool = false, isCurrent: Bool,
+            folder: String? = nil
         ) {
             self.title = title.isEmpty ? L10n.text("Untitled window") : title
             self.ending = ending
             self.isMinimised = isMinimised
             self.isFullScreen = isFullScreen
             self.isCurrent = isCurrent
+            self.folder = folder
         }
 
         /// What VoiceOver reads for the row.
         var spokenTitle: String {
-            let title = title + ending
+            var title = title + ending
+            if let folder { title = String(format: L10n.text("%1$@, in %2$@"), title, folder) }
             // A minimised window is never the current one.
             if isMinimised { return String(format: L10n.text("%@, minimised"), title) }
             let spoken = isCurrent ? String(format: L10n.text("%@, current window"), title) : title
@@ -35,7 +40,8 @@ public final class SwitcherPanel: NSPanel {
         /// The icon at the right edge of the row.
         func mark() -> NSImageView? {
             // Full label colour for all that describes a window, because dimmed text and icons can have
-            // too little contrast on glass over a mid-grey backdrop. Only the gear is grey.
+            // too little contrast on glass over a mid-grey backdrop. Only the gear and the place of a Finder
+            // folder, which must not look like a part of the title, are grey.
             if isMinimised {
                 return .symbol(
                     "dock.arrow.down.rectangle", size: Design.Icon.minimisedSize, color: .labelColor)
@@ -215,6 +221,12 @@ public final class SwitcherPanel: NSPanel {
         appName.placeVertically(in: header, x: nameX, width: column - Metrics.textGap - nameX)
     }
 
+    /// Adds the place of its folder to a row that is already shown. Neither the row nor the start of its title moves.
+    public func showFolder(_ place: String, at index: Int) {
+        guard rows.indices.contains(index) else { return }
+        rows[index].showFolder(place)
+    }
+
     public func select(_ index: Int, animated: Bool = true) {
         guard rows.indices.contains(index) else { return }
         for (position, row) in rows.enumerated() { row.isSelected = position == index }
@@ -357,12 +369,14 @@ private final class GearView: PressableView {
 }
 
 /// One window: its title and, when it is the current one, in full screen or minimised, an icon that says
-/// so. The title of the current one is also bold.
+/// so. The title of the current one is also bold. A Finder window can also have the place of its folder.
 private final class RowView: PressableView {
     private typealias Metrics = Design.Panel
     private let title: NSTextField
     private let ending: NSTextField?
+    private var folder: NSTextField?
     private let mark: NSImageView?
+    private var item: SwitcherPanel.Window
 
     var isSelected = false {
         // Only the highlight behind the row shows the selection. A change of weight would shift the text,
@@ -371,6 +385,7 @@ private final class RowView: PressableView {
     }
 
     init(_ item: SwitcherPanel.Window) {
+        self.item = item
         mark = item.mark()
         let weight: NSFont.Weight = item.isCurrent ? .semibold : .regular
         title = .label(item.title, size: Metrics.titleSize, weight: weight)
@@ -390,9 +405,25 @@ private final class RowView: PressableView {
             view.setAccessibilityElement(false)
             addSubview(view)
         }
+        if let place = item.folder { showFolder(place) }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    func showFolder(_ place: String) {
+        folder?.removeFromSuperview()
+        let label = NSTextField.label(place, size: Metrics.folderSize)
+        label.textColor = .secondaryLabelColor
+        // The end of a path tells folders apart.
+        label.lineBreakMode = .byTruncatingHead
+        label.usesSingleLineMode = true
+        label.setAccessibilityElement(false)
+        addSubview(label)
+        folder = label
+        item.folder = place
+        setAccessibilityLabel(item.spokenTitle)
+        needsLayout = true
+    }
 
     override func layout() {
         super.layout()
@@ -410,6 +441,21 @@ private final class RowView: PressableView {
             ending.placeVertically(in: bounds, x: Metrics.rowInset + titleWidth, width: width)
         }
         title.placeVertically(in: bounds, x: Metrics.rowInset, width: titleWidth)
+        if let folder { place(folder, before: end) }
+    }
+
+    /// Gives the place of a folder what the title and its ending leave, on their line although its letters are
+    /// smaller. Hides it if that is too little, and then the title keeps the whole width.
+    private func place(_ folder: NSTextField, before end: CGFloat) {
+        let titleWidth = title.fittingSize.width.rounded(.up)
+        let x = Metrics.rowInset + titleWidth + (ending?.fittingSize.width.rounded(.up) ?? 0) + Metrics.folderGap
+        let width = folder.fittingSize.width.rounded(.up)
+        folder.isHidden = end - x < min(width, Metrics.folderMinimumWidth)
+        guard !folder.isHidden else { return }
+        title.frame.size.width = titleWidth
+        folder.placeVertically(in: bounds, x: x, width: min(width, end - x))
+        folder.frame.origin.y += (title.frame.maxY - title.firstBaselineOffsetFromTop)
+            - (folder.frame.maxY - folder.firstBaselineOffsetFromTop)
     }
 }
 

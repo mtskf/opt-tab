@@ -27,6 +27,11 @@ enum Design {
         /// Space between the text and the edge of its row. The header lines up with it.
         static let rowInset: CGFloat = 14
         static let titleSize: CGFloat = 16
+        /// Where the folder of a Finder window is, after its title.
+        static let folderSize: CGFloat = 13
+        static let folderGap: CGFloat = 8
+        /// With less room than this, only the title is shown: a few letters of a path tell nothing.
+        static let folderMinimumWidth: CGFloat = 48
         /// The square around the gear that can be pressed.
         static let settingsTarget: CGFloat = 28
         /// Between a text and the icon at the right edge.

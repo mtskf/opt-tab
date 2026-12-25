@@ -286,6 +286,73 @@ struct SwitcherPanelTests {
         #expect(rows[0].accessibilityLabel() == "Plan – Anna, current window")
     }
 
+    // MARK: Folders of Finder windows
+
+    private let place = "~/Dev/kimusubi"
+
+    /// Lays out one row, adds a folder later, as a switch does, and gives the labels before and after.
+    private func rowWithFolder(
+        title: String, folder: String, isCurrent: Bool = false
+    ) -> (before: NSRect, labels: [NSTextField]) {
+        prepare([(title, false)], hasCurrent: isCurrent)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        let before = self.title(of: rows[0]).frame
+        panel.showFolder(folder, at: 0)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        return (before, labels(in: rows[0]).filter { !$0.isHidden })
+    }
+
+    @Test(arguments: ["Documents", "書類"], [false, true])
+    func aFolderFollowsTheTitleSmallerAndGreyOnTheSameLine(title: String, isCurrent: Bool) throws {
+        let (before, labels) = rowWithFolder(title: title, folder: place, isCurrent: isCurrent)
+        try #require(labels.map(\.stringValue) == [title, place])
+        #expect(labels[0].frame.origin == before.origin)
+        #expect(labels[0].frame.width >= labels[0].fittingSize.width)
+        #expect(labels[1].frame.minX > labels[0].frame.maxX)
+        #expect(labels[1].frame.width >= labels[1].fittingSize.width)
+        #expect(labels[1].font == .systemFont(ofSize: Design.Panel.folderSize))
+        #expect(Design.Panel.folderSize < Design.Panel.titleSize)
+        #expect(labels[1].textColor == .secondaryLabelColor)
+        let baselines = labels.map { $0.frame.maxY - $0.firstBaselineOffsetFromTop }
+        #expect(abs(baselines[0] - baselines[1]) <= 0.5)
+    }
+
+    /// The end of the path tells folders apart.
+    @Test(arguments: [false, true]) func aLongFolderIsCutAtItsStartAndTheTitleStaysWhole(isCurrent: Bool) throws {
+        let (_, labels) = rowWithFolder(
+            title: "Documents", folder: String(repeating: "/a long folder", count: 20), isCurrent: isCurrent)
+        try #require(labels.count == 2)
+        #expect(labels[0].frame.width >= labels[0].fittingSize.width)
+        #expect(labels[1].frame.width < labels[1].fittingSize.width)
+        #expect(labels[1].lineBreakMode == .byTruncatingHead)
+        #expect(edges(of: labels[1]).right <= edges(of: rows[0]).right - 14)
+        if let mark = marks[0] { #expect(edges(of: labels[1]).right < edges(of: mark).left) }
+    }
+
+    @Test func aLongTitleLeavesNoRoomForTheFolderAndDoesNotChange() {
+        let (before, labels) = rowWithFolder(title: long, folder: place)
+        #expect(labels.map(\.stringValue) == [long])
+        #expect(labels[0].frame == before)
+        #expect(rows[0].accessibilityLabel() == "\(long), in \(place)")
+    }
+
+    @Test func voiceOverReadsTheFolderAfterTheTitle() {
+        panel.prepare(
+            windows: [
+                .init(title: "Plan", isMinimised: false, isCurrent: true, folder: "~"),
+                .init(title: "Plan", isMinimised: true, isCurrent: false, folder: place),
+            ], appName: "Finder", icon: nil, selected: 0, on: screen)
+        #expect(rows.map { $0.accessibilityLabel() }
+            == ["Plan, in ~, current window", "Plan, in ~/Dev/kimusubi, minimised"])
+        #expect(labels(in: rows[0]).allSatisfy { !$0.isAccessibilityElement() })
+    }
+
+    @Test func aFolderForARowThatIsNotThereIsIgnored() {
+        prepare(numbered(1))
+        panel.showFolder(place, at: 1)
+        #expect(rows.map { $0.accessibilityLabel() } == ["Window 1"])
+    }
+
     /// One line in the place of a title, and nothing that looks like a selection or can be pressed but the gear.
     @Test func withoutWindowsThePanelSaysSoInTheUsualPlace() throws {
         prepare(numbered(1))

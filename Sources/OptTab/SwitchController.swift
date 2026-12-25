@@ -8,6 +8,10 @@ final class SwitchController {
     typealias ReadWindows = (
         pid_t, _ seen: inout [AXUIElement]
     ) throws -> WindowCycler.Reading
+    typealias ReadFolders = @Sendable (
+        _ windows: [AppWindow], _ titles: [String], _ isCancelled: () -> Bool,
+        _ found: (_ index: Int, _ place: String) -> Void
+    ) -> Void
 
     private let log = Logger(subsystem: "local.opttab", category: "switch")
     // Not private, so that the tests can start a switch without another app's windows.
@@ -16,6 +20,8 @@ final class SwitchController {
     /// The windows that earlier switches found, by process, because macOS lists only those of this Space. Only
     /// references: what a window shows is read again each time.
     private var seenWindows: [pid_t: [AXUIElement]] = [:]
+    /// The reading of folders for the open panel.
+    private var folderReading: FolderReading?
     private var timer: Timer?
     private var hotkeys: Hotkeys?
     private let targetApp: () -> NSRunningApplication?
@@ -25,6 +31,7 @@ final class SwitchController {
     private let showMenu: (NSPoint) -> Void
     private let activate: @Sendable (AppWindow) -> Void
     private let readWindows: ReadWindows
+    private let readFolders: ReadFolders
     private let now: () -> TimeInterval
     /// Off the main thread, so that a slow app cannot freeze the panel's fade.
     /// Serial, so that a new switch sees the result of the last one.
@@ -45,6 +52,9 @@ final class SwitchController {
         isAllowed: @escaping (_ bundleID: String?) -> Bool = { SystemAccess.isAllowed(bundleID: $0) },
         activate: @escaping @Sendable (AppWindow) -> Void = { _ = WindowCycler.activate($0) },
         readWindows: @escaping ReadWindows = { try WindowCycler.windows(pid: $0, seen: &$1) },
+        readFolders: @escaping ReadFolders = {
+            WindowCycler.readFolders(of: $0, titles: $1, isCancelled: $2, found: $3)
+        },
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     ) {
         self.targetApp = targetApp
@@ -54,6 +64,7 @@ final class SwitchController {
         self.showMenu = showMenu
         self.activate = activate
         self.readWindows = readWindows
+        self.readFolders = readFolders
         self.now = now
         hotkeys = makeHotkeys { [weak self] in self?.handle($0) }
         panel.onClick = { [weak self] index in
@@ -201,6 +212,30 @@ final class SwitchController {
             appName: appName, icon: icon, selected: state.selectedIndex, on: screen)
         state.panelOpened(pointer: panel.pointerLocation)
         panel.present()
+        if bundleID == FolderPlace.finderBundleID { addFolders(titles: titles) }
+    }
+
+    /// Lets the queue below know that nobody waits for the folders any more.
+    private final class FolderReading: Sendable {
+        private let cancelled = OSAllocatedUnfairLock(initialState: false)
+        var isCancelled: Bool { cancelled.withLock { $0 } }
+        func cancel() { cancelled.withLock { $0 = true } }
+    }
+
+    /// Reads where the folders of Finder windows are, after the panel has opened, because that would delay it.
+    /// The rows get them one by one.
+    private func addFolders(titles: [String]) {
+        let reading = FolderReading()
+        folderReading = reading
+        accessibility.async { [weak self, readFolders, windows = state.windows] in
+            readFolders(windows, titles, { reading.isCancelled }) { index, place in
+                DispatchQueue.main.async {
+                    // Checked here too: the panel can be closed, or show another switch, by now.
+                    guard !reading.isCancelled else { return }
+                    self?.panel.showFolder(place, at: index)
+                }
+            }
+        }
     }
 
     private func finish(activating window: AppWindow?) {
@@ -208,6 +243,9 @@ final class SwitchController {
         timer = nil
         hotkeys?.setPanelKeysEnabled(false)
         panel.dismiss()
+        // The switch below waits in the same queue.
+        folderReading?.cancel()
+        folderReading = nil
         if let window { accessibility.async { [activate] in activate(window) } }
     }
 }
