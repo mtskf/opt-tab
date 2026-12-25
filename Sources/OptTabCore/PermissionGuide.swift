@@ -110,6 +110,8 @@ private final class GuideView: NSView {
             KeycapView(symbol: "⇥", name: "tab", width: Metrics.tabKeyWidth),
         ])
         keys.spacing = Metrics.keySpacing
+        // Keep its own width, so that the column centres it instead of stretching it.
+        keys.setHuggingPriority(.required, for: .horizontal)
         keys.setAccessibilityElement(true)
         keys.setAccessibilityRole(.image)
         keys.setAccessibilityLabel(L10n.text("Option key and Tab key"))
@@ -219,6 +221,7 @@ private final class GuideView: NSView {
             size: Metrics.bodySize, weight: .medium)
         let row = NSStackView(views: [icon, label])
         row.spacing = 6
+        row.setHuggingPriority(.required, for: .horizontal)
         return row
     }
 }
