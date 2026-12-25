@@ -8,6 +8,12 @@ import OptTabCore
     if !passed { failures += 1 }
 }
 
+/// Something the next checks need. Without it they cannot run, so its absence is a failure too.
+@MainActor private func require<T>(_ name: String, _ value: T?) -> T? {
+    if value == nil { check(name, false) }
+    return value
+}
+
 private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -> Bool {
     let end = Date().addingTimeInterval(seconds)
     while Date() < end {
@@ -23,6 +29,8 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
         exit(1)
     }
     WindowCycler.setMessagingTimeout()
+    // A fixture that quit early must end in failed checks, not kill this process at the next write.
+    signal(SIGPIPE, SIG_IGN)
     let userApp = NSWorkspace.shared.frontmostApplication?.processIdentifier
 
     let fixture = Process()
@@ -49,21 +57,23 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
 
     // Moving the selection through the whole list must not touch any window.
     var selection = SwitchState<AppWindow>()
-    if let read = try? WindowCycler.windows(pid: pid) {
+    if let read = require("reading the windows to select from", try? WindowCycler.windows(pid: pid)) {
         let began = selection.begin(
             pid: pid, windows: read.all, focused: read.focused, direction: .next,
             includeMinimised: true, now: 0, isMinimised: \.isMinimised)
         var visited = Set<String>()
-        for _ in 0..<4 {
-            visited.insert(WindowCycler.title(of: selection.windows[selection.selectedIndex]))
-            selection.move(.next)
+        if began {
+            for _ in 0..<4 {
+                visited.insert(WindowCycler.title(of: selection.windows[selection.selectedIndex]))
+                selection.move(.next)
+            }
         }
         check("selection reaches every window", began && visited.count == 4)
         selection.cancel()
     }
     check("moving and cancelling change nothing", state() == initial, "\(state())")
 
-    if let target = window("W3") {
+    if let target = require("finding W3", window("W3")) {
         check("activate a minimised window", WindowCycler.activate(target))
     }
     let restored = ["W1": false, "W2": false, "W3": false, "W4": true]
@@ -73,7 +83,7 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
     let focusedTitle = (try? WindowCycler.windows(pid: pid))?.focused.map(WindowCycler.title(of:))
     check("it is the current window", focusedTitle == "W3", "focused=\(focusedTitle ?? "none")")
 
-    if let target = window("W1") {
+    if let target = require("finding W1", window("W1")) {
         check("activate a normal window", WindowCycler.activate(target))
         check("it becomes current", wait {
             (try? WindowCycler.windows(pid: pid))?.focused.map(WindowCycler.title(of:)) == "W1"
@@ -81,7 +91,7 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
     }
 
     // A stopped process is a real hung app: one time-out of about 1 second, not one per request.
-    if let read = try? WindowCycler.windows(pid: pid) {
+    if let read = require("reading the windows before the hang", try? WindowCycler.windows(pid: pid)) {
         kill(pid, SIGSTOP)
         let start = ProcessInfo.processInfo.systemUptime
         let titles = WindowCycler.titles(of: read.all)
@@ -90,21 +100,19 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
         check("a hung app costs one time-out",
               titles == ["", "", "", ""] && (0.9..<1.9).contains(seconds), "\(seconds) s")
         check("it answers again afterwards", wait { state() == restored }, "\(state())")
-    } else {
-        check("reading the windows before the hang", false)
     }
 
-    let closing = window("W2")
-    input.fileHandleForWriting.write(Data("close\n".utf8))
+    let closing = require("finding W2", window("W2"))
+    try? input.fileHandleForWriting.write(contentsOf: Data("close\n".utf8))
     check("one window left", wait { state() == ["W1": false] }, "\(state())")
     if let closing {
         check("activating a closed window fails safely", !WindowCycler.activate(closing))
     }
-    if let read = try? WindowCycler.windows(pid: pid) {
+    if let read = require("reading the last window", try? WindowCycler.windows(pid: pid)) {
         let began = selection.begin(
             pid: pid, windows: read.all, focused: read.focused, direction: .next,
             includeMinimised: true, now: 0, isMinimised: \.isMinimised)
-        check("one window is a no-op", !began)
+        check("one window is a no-op", read.all.count == 1 && !began, "\(read.all.count) listed")
     }
 
     try? input.fileHandleForWriting.close()
