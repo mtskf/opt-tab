@@ -90,6 +90,32 @@ struct SwitchStateTests {
         #expect(started(["a", "b"], focused: "a", minimised: ["b"], include: false).windows == ["a"])
     }
 
+    // MARK: Minimised windows
+
+    /// The current window, then the open ones, then the minimised ones, each group in the order it came in.
+    @Test func minimisedWindowsComeLastAndEachGroupKeepsItsOrder() {
+        let mixed = ["m2", "c", "m1", "a", "m3", "b"]
+        let minimised: Set = ["m1", "m2", "m3"]
+        #expect(started(mixed, focused: "a", minimised: minimised).windows == ["a", "c", "b", "m2", "m1", "m3"])
+        #expect(started(mixed, focused: nil, minimised: minimised).windows == ["c", "a", "b", "m2", "m1", "m3"])
+        #expect(started(mixed, focused: "m1", minimised: minimised).windows == ["c", "a", "b", "m2", "m1", "m3"])
+    }
+
+    /// Otherwise a quick tap would bring a window out of the Dock.
+    @Test(arguments: ["a", nil])
+    func theFirstPressSelectsAnOpenWindowBeforeAMinimisedOne(focused: String?) {
+        let state = started(["m", "a", "n", "b"], focused: focused, minimised: ["m", "n"])
+        #expect(selected(state) == (focused == nil ? "a" : "b"))
+    }
+
+    @Test func movingBackwardStartsAtTheLastMinimisedWindow() {
+        #expect(selected(started(["m", "n", "a", "b"], focused: "a", .previous, minimised: ["m", "n"])) == "n")
+    }
+
+    @Test func theOnlyOtherWindowIsSelectedEvenWhenMinimised() {
+        #expect(selected(started(["m", "a"], focused: "a", minimised: ["m"])) == "m")
+    }
+
     // MARK: One window
 
     @Test(arguments: [Direction.next, .previous])

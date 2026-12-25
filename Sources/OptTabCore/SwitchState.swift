@@ -40,6 +40,7 @@ public struct SwitchState<Window: Equatable> {
     }
 
     /// Starts a switch. Returns false, and stays inactive, when there is no window to show.
+    /// The order is the current window, the other open ones, then the minimised ones, each group as in `live`.
     /// `behind` is the main window while the user is on something that is not in the list, such as a
     /// dialog. It counts as the current one, so that the switch goes past it, unless it is the only one:
     /// then it is where the user can go.
@@ -48,7 +49,9 @@ public struct SwitchState<Window: Equatable> {
         direction: Direction, includeMinimised: Bool, now: TimeInterval, isMinimised: (Window) -> Bool
     ) -> Bool {
         cancel()
-        var candidates = includeMinimised ? live : live.filter { !isMinimised($0) }
+        // Minimised windows go last, so that a quick tap does not restore one while another window is open.
+        var candidates = live.filter { !isMinimised($0) }
+        if includeMinimised { candidates += live.filter(isMinimised) }
         guard !candidates.isEmpty else { return false }
         isSingleOpenWindow = candidates.count == 1 && !isMinimised(candidates[0])
 

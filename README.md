@@ -15,10 +15,12 @@ following the system language, with English for any other language.
 | Esc | Cancel |
 
 A quick ⌥⇥ tap switches without showing the panel. The order is fixed when the switch starts,
-with the current window first. In the panel, a bold title and a dot in the accent colour mark
-the current window and stay there while the selection moves. A Dock icon marks minimised windows. A
-title that is too long for its row is shortened in the middle. A long list scrolls to keep the
-selection in view.
+with the current window first, then the other open windows, then the minimised ones. Each group keeps
+the order that macOS gives. So a quick tap restores a minimised window only if no other window is open.
+
+In the panel, a bold title and a dot in the accent colour mark the current window and stay there while
+the selection moves. A Dock icon marks minimised windows. A title that is too long for its row is
+shortened in the middle. A long list scrolls to keep the selection in view.
 
 The pointer selects a row only after it has moved a few points, so the row that happens to be under it
 when the panel opens or the list scrolls is not selected. The last input wins: ⇥ and the arrow keys move
@@ -230,7 +232,9 @@ yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
     the panel shows, then press Esc: all three windows are listed. Turn off Include Minimised Windows
     in the menu and do the same: only the other two are listed. Quit OptTab and open it again: the
     menu item is still unchecked, and the app's panel still lists two. Turn the setting on again: all
-    three are listed.
+    three are listed, with the minimised one last. Press Esc, then tap ⌥⇥ quickly: it switches to the
+    other open window, and the minimised one stays in the Dock. Hold ⌥ and press ⇧⇥: the panel opens
+    with the minimised one selected. Press Esc.
 15. Hold ⌥, press ⇥ and click the gear: the panel closes, the menu opens in its place, and the app in
     front stays in front. Release ⌥: the menu stays open and no window changes. Choose an item, and
     separately close the menu with Esc and with a click elsewhere. Then type: the text goes to the same
