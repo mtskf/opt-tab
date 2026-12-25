@@ -1,10 +1,17 @@
 import Carbon
 import os
 
+/// What a switch needs from the hotkeys.
+@MainActor
+protocol Hotkeys {
+    var isRegistered: Bool { get }
+    func setPanelKeysEnabled(_ enabled: Bool)
+}
+
 /// Global hotkeys through Carbon. The system delivers only the registered combinations,
 /// so this app never sees ordinary key presses.
 @MainActor
-final class HotkeyManager {
+final class HotkeyManager: Hotkeys {
     enum Action: UInt32 {
         case next, previous, left, right, up, down, cancel
     }

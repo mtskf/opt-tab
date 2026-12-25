@@ -45,11 +45,11 @@ import OptTabCore
     let samples = [
         (language: "en", app: "Editor", windows: [
             ("2026 - Budget", false), ("2025 - Budget", false), (long, false), (long, true), ("", true),
-        ], spoken: ["2026 - Budget, current window", "Untitled window, minimised"]),
+        ], spoken: ["Settings", "2026 - Budget, current window", "Untitled window, minimised"]),
         (language: "ja", app: "表計算", windows: [
             ("2026 - 予算案", false), ("2025 - 予算案", false), (longJapanese, false),
             (longJapanese, true), ("", true),
-        ], spoken: ["2026 - 予算案、現在のウィンドウ", "名称未設定ウィンドウ、最小化中"]),
+        ], spoken: ["設定", "2026 - 予算案、現在のウィンドウ", "名称未設定ウィンドウ、最小化中"]),
     ]
 
     for sample in samples {

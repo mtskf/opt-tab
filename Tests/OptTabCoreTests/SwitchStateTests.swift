@@ -140,4 +140,20 @@ struct SwitchStateTests {
         #expect(began)
         #expect(state.tick(now: 10.2, optionDown: true, frontmostPID: 2) == .showPanel)
     }
+
+    /// The gear can be pressed again while the panel fades out, and Option is released after it.
+    @Test func openingTheSettingsCancelsTheSwitchAndCountsOnce() {
+        var state = SwitchState<String>()
+        let began = state.begin(
+            pid: 1, windows: ["a", "b"], focused: "a", direction: .next,
+            includeMinimised: true, now: 0, isMinimised: { _ in false })
+        let shown = state.tick(now: 1, optionDown: true, frontmostPID: 1)
+        #expect(began && shown == .showPanel)
+
+        let opened = [state.openSettings(), state.openSettings()]
+        #expect(opened == [true, false])
+        #expect(!state.isActive)
+        let released = state.tick(now: 2, optionDown: false, frontmostPID: 1)
+        #expect(released == .none)
+    }
 }

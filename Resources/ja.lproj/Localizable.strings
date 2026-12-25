@@ -2,6 +2,7 @@
 "Untitled window" = "名称未設定ウィンドウ";
 "%@, minimised" = "%@、最小化中";
 "%@, current window" = "%@、現在のウィンドウ";
+"Settings" = "設定";
 
 "Welcome to OptTab" = "OptTab へようこそ";
 "Option key and Tab key" = "Option キーと Tab キー";
@@ -39,9 +40,9 @@
 "Close" = "閉じる";
 "Page %1$d of %2$d" = "%2$d ページ中 %1$d ページ目";
 
-"Next: ⌥⇥    Previous: ⌥⇧⇥" = "次へ: ⌥⇥    前へ: ⌥⇧⇥";
 "Hotkeys could not be registered" = "ショートカットを登録できませんでした";
 "Include Minimised Windows" = "最小化したウィンドウを含める";
+"Show Icon in Menu Bar" = "メニューバーにアイコンを表示";
 "Launch at Login" = "ログイン時に起動";
 "Accessibility: Allowed" = "アクセシビリティ: 許可済み";
 "Accessibility: Not Allowed…" = "アクセシビリティ: 未許可…";

@@ -25,14 +25,16 @@ public final class SwitcherPanel: NSPanel {
         }
 
         /// The icon at the right edge of the row.
-        func mark(minimisedSize: CGFloat, currentSize: CGFloat) -> NSImageView? {
-            // Full label colour everywhere in the panel, because dimmed text and icons can have too
-            // little contrast on glass over a mid-grey backdrop.
+        func mark() -> NSImageView? {
+            // Full label colour for all that describes a window, because dimmed text and icons can have
+            // too little contrast on glass over a mid-grey backdrop. Only the gear is grey.
             if isMinimised {
-                return .symbol("dock.arrow.down.rectangle", size: minimisedSize, color: .labelColor)
+                return .symbol(
+                    "dock.arrow.down.rectangle", size: Design.Icon.minimisedSize, color: .labelColor)
             }
             if isCurrent {
-                return .symbol("circle.fill", size: currentSize, color: .controlAccentColor)
+                return .symbol(
+                    "circle.fill", size: Design.Icon.currentSize, color: .controlAccentColor)
             }
             return nil
         }
@@ -49,6 +51,8 @@ public final class SwitcherPanel: NSPanel {
     }
 
     public var onClick: ((Int) -> Void)?
+    /// The gear was pressed. Gets the place for the top right corner of a menu, on the screen.
+    public var onSettings: ((NSPoint) -> Void)?
     /// False as soon as the panel is dismissed, while it still fades out.
     public private(set) var isOpen = false
 
@@ -58,6 +62,7 @@ public final class SwitcherPanel: NSPanel {
     private let highlight = HighlightView()
     private let appIcon = NSImageView()
     private let appName = NSTextField.label(size: Metrics.headerTextSize)
+    private let gear = GearView()
     private var rows: [RowView] = []
 
     public init() {
@@ -81,7 +86,12 @@ public final class SwitcherPanel: NSPanel {
         scroll.documentView = FlippedView()
         scroll.documentView?.addSubview(highlight)
         highlight.radius = Metrics.rowRadius
-        [appIcon, appName, scroll].forEach(content.addSubview)
+        gear.onPress = { [weak self] in
+            guard let self else { return }
+            let button = convertToScreen(gear.convert(gear.bounds, to: nil))
+            onSettings?(NSPoint(x: frame.maxX - Metrics.padding, y: button.minY))
+        }
+        [appIcon, appName, gear, scroll].forEach(content.addSubview)
     }
 
     public override var canBecomeKey: Bool { false }
@@ -119,7 +129,8 @@ public final class SwitcherPanel: NSPanel {
 
         removeRows()
         rows = windows.enumerated().map { index, window in
-            let view = RowView(window) { [weak self] in self?.onClick?(index) }
+            let view = RowView(window)
+            view.onPress = { [weak self] in self?.onClick?(index) }
             view.frame = NSRect(
                 origin: NSPoint(x: 0, y: rowSize.height * CGFloat(index)), size: rowSize)
             scroll.documentView?.addSubview(view)
@@ -137,8 +148,14 @@ public final class SwitcherPanel: NSPanel {
         appIcon.frame = NSRect(
             x: header.minX, y: header.midY - Metrics.iconSize / 2,
             width: Metrics.iconSize, height: Metrics.iconSize)
+        // The gear is centred in the column of the icons below it.
+        let column = header.maxX - Design.Icon.columnWidth
+        let target = Metrics.settingsTarget
+        gear.frame = NSRect(
+            x: column + (Design.Icon.columnWidth - target) / 2, y: header.midY - target / 2,
+            width: target, height: target)
         let nameX = appIcon.frame.maxX + Metrics.iconGap
-        appName.placeVertically(in: header, x: nameX, width: header.maxX - nameX)
+        appName.placeVertically(in: header, x: nameX, width: column - Metrics.textGap - nameX)
     }
 
     public func select(_ index: Int, animated: Bool = true) {
@@ -243,11 +260,48 @@ private final class HighlightView: NSView {
     }
 }
 
+/// A part of the panel that can be pressed, with the mouse or VoiceOver.
+private class PressableView: NSView {
+    var onPress: () -> Void = {}
+
+    init(label: String) {
+        super.init(frame: .zero)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(label)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    // The panel is never key, so the first click must already count.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
+    override func mouseDown(with event: NSEvent) { onPress() }
+
+    override func accessibilityPerformPress() -> Bool {
+        onPress()
+        return true
+    }
+}
+
+/// Opens the settings menu.
+private final class GearView: PressableView {
+    private let icon = NSImageView.settingsGear()
+
+    init() {
+        super.init(label: L10n.text("Settings"))
+        icon.setAccessibilityElement(false)
+        icon.autoresizingMask = [.width, .height]
+        addSubview(icon)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+}
+
 /// One window: its title and, when it is the current one or minimised, an icon that says so. The
 /// title of the current one is also bold.
-private final class RowView: NSView {
+private final class RowView: PressableView {
     private typealias Metrics = Design.Panel
-    private let onClick: () -> Void
     private let title: NSTextField
     private let mark: NSImageView?
 
@@ -257,12 +311,11 @@ private final class RowView: NSView {
         didSet { setAccessibilitySelected(isSelected) }
     }
 
-    init(_ item: SwitcherPanel.Window, onClick: @escaping () -> Void) {
-        self.onClick = onClick
-        mark = item.mark(minimisedSize: Metrics.minimisedSize, currentSize: Metrics.currentSize)
+    init(_ item: SwitcherPanel.Window) {
+        mark = item.mark()
         title = .label(
             item.title, size: Metrics.titleSize, weight: item.isCurrent ? .semibold : .regular)
-        super.init(frame: .zero)
+        super.init(label: item.spokenTitle)
 
         // Titles differ at both ends (document first, app or project last), so the middle is cut.
         title.lineBreakMode = .byTruncatingMiddle
@@ -272,10 +325,6 @@ private final class RowView: NSView {
             view.setAccessibilityElement(false)
             addSubview(view)
         }
-
-        setAccessibilityElement(true)
-        setAccessibilityRole(.button)
-        setAccessibilityLabel(item.spokenTitle)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -284,25 +333,20 @@ private final class RowView: NSView {
         super.layout()
         var end = bounds.maxX - Metrics.rowInset
         if let mark {
-            mark.frame = NSRect(
-                x: end - Metrics.markWidth, y: 0, width: Metrics.markWidth, height: bounds.height)
-            end -= Metrics.markWidth + Metrics.textGap
+            let width = Design.Icon.columnWidth
+            mark.frame = NSRect(x: end - width, y: 0, width: width, height: bounds.height)
+            end -= width + Metrics.textGap
         }
         title.placeVertically(in: bounds, x: Metrics.rowInset, width: end - Metrics.rowInset)
     }
-
-    // The panel is never key, so the first click must already count.
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
-    override func mouseDown(with event: NSEvent) { onClick() }
-
-    override func accessibilityPerformPress() -> Bool {
-        onClick()
-        return true
-    }
 }
 
-private extension NSImageView {
+extension NSImageView {
+    /// Grey, because it matters less than the windows.
+    static func settingsGear() -> NSImageView {
+        symbol("gearshape", size: Design.Icon.settingsSize, color: .secondaryLabelColor)
+    }
+
     /// An SF Symbol, drawn in the centre of the view.
     static func symbol(_ name: String, size: CGFloat, color: NSColor) -> NSImageView {
         let view = NSImageView()

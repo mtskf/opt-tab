@@ -28,10 +28,16 @@ struct SwitcherPanelTests {
         (view?.subviews ?? []).flatMap { [$0] + descendants(of: $0) }
     }
 
-    /// Top to bottom.
-    private var rows: [NSView] {
+    private var buttons: [NSView] {
         descendants(of: panel.contentView)
             .filter { $0.accessibilityRole() == .button && $0.isAccessibilityElement() }
+    }
+
+    private var gear: NSView? { buttons.first { $0.accessibilityLabel() == "Settings" } }
+
+    /// Top to bottom.
+    private var rows: [NSView] {
+        buttons.filter { $0.accessibilityLabel() != "Settings" }
             .sorted { $0.convert($0.bounds, to: nil).midY > $1.convert($1.bounds, to: nil).midY }
     }
 
@@ -68,11 +74,11 @@ struct SwitcherPanelTests {
         #expect(rows.allSatisfy(isFullyVisible))
     }
 
-    @Test func theHeaderShowsOnlyTheAppNameUpToTheRightEdge() throws {
+    @Test func theHeaderShowsOnlyTheAppNameUpToTheGear() throws {
         prepare(numbered(5), selected: 1)
         #expect(texts.filter { !$0.hasPrefix("Window ") } == ["Editor"])
         let name = try #require(labels(in: panel.contentView).first { $0.stringValue == "Editor" })
-        #expect(edges(of: name).right == edges(of: title(of: rows[0])).right)
+        #expect(edges(of: name).right < edges(of: try #require(gear)).left)
     }
 
     @Test func aMinimisedWindowIsMarkedWithAnIconAndForVoiceOver() {
@@ -142,6 +148,40 @@ struct SwitcherPanelTests {
         #expect(edges(of: title(of: rows[2])).right == edges(of: dock).right)
     }
 
+    /// The drawn width, not the point size of the symbol, which differs from it by symbol.
+    @Test func theIconsHaveTheirDrawnWidthsInOneColumn() throws {
+        prepare([("Plan", false), ("Budget", true)], hasCurrent: true)
+        let icons = [try #require(gear), try #require(marks[0]), try #require(marks[1])]
+        let drawn = try icons.map { try #require(drawnEdges(of: $0)) }
+        for (edges, width) in zip(drawn, [16, 12, 16] as [CGFloat]) {
+            #expect(abs(edges.right - edges.left - width) <= 0.5)
+            #expect(abs(edges.left + edges.right - drawn[0].left - drawn[0].right) / 2 <= 0.75)
+        }
+    }
+
+    /// The left and right edge of what `view` draws, in the panel.
+    private func drawnEdges(of view: NSView) -> (left: CGFloat, right: CGFloat)? {
+        panel.contentView?.layoutSubtreeIfNeeded()
+        let scale = 8
+        guard let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width) * scale,
+            pixelsHigh: Int(view.bounds.height) * scale, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return nil }
+        bitmap.size = view.bounds.size
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        func alpha(_ x: Int, _ y: Int) -> CGFloat { bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0 }
+        let strongest = (0..<bitmap.pixelsWide).map { x in
+            (0..<bitmap.pixelsHigh).map { alpha(x, $0) }.max() ?? 0
+        }
+        // Half of the strongest, because the gear is drawn in a translucent colour.
+        let limit = (strongest.max() ?? 0) / 2
+        guard limit > 0, let first = strongest.firstIndex(where: { $0 > limit }),
+              let last = strongest.lastIndex(where: { $0 > limit }) else { return nil }
+        let left = edges(of: view).left
+        return (left + CGFloat(first) / CGFloat(scale), left + CGFloat(last + 1) / CGFloat(scale))
+    }
+
     /// Otherwise the text shifts, or is cut elsewhere, each time the selection moves.
     @Test func movingTheSelectionChangesNoTitle() {
         let long = String(repeating: "A long title ", count: 20)
@@ -206,6 +246,34 @@ struct SwitcherPanelTests {
         prepare(numbered(3))
         #expect(rows[2].accessibilityPerformPress())
         #expect(clicked == [2])
+    }
+
+    @Test func theGearIsGreyLargeEnoughToPressAndCountsTheFirstClick() throws {
+        prepare(numbered(3))
+        let gear = try #require(gear)
+        let icon = try #require(descendants(of: gear).compactMap { $0 as? NSImageView }.first)
+        #expect(icon.contentTintColor == .secondaryLabelColor)
+        #expect(gear.frame.width >= 24 && gear.frame.height >= 24)
+        #expect(gear.acceptsFirstMouse(for: nil))
+        // The whole square takes the click, not only the lines of the icon.
+        let content = try #require(panel.contentView)
+        content.layoutSubtreeIfNeeded()
+        let corner = gear.convert(NSPoint(x: 1, y: 1), to: content.superview)
+        #expect(content.hitTest(corner) === gear)
+    }
+
+    @Test func pressingTheGearAsksForTheMenuBelowItAndChoosesNoWindow() throws {
+        var corners: [NSPoint] = [], clicked: [Int] = []
+        panel.onSettings = { corners.append($0) }
+        panel.onClick = { clicked.append($0) }
+        prepare(numbered(3))
+        let gear = try #require(gear)
+        #expect(gear.accessibilityPerformPress())
+        let frame = panel.convertToScreen(gear.convert(gear.bounds, to: nil))
+        // The menu ends where the rows end.
+        let right = panel.frame.minX + edges(of: rows[0]).right
+        #expect(corners == [NSPoint(x: right, y: frame.minY)])
+        #expect(clicked.isEmpty)
     }
 
     @Test func thePanelNeverTakesTheKeyboard() {

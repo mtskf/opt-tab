@@ -54,10 +54,13 @@ final class GuidePicture: NSView {
         let icon = NSImageView(
             image: NSWorkspace.shared.icon(forFile: "/System/Library/CoreServices/Finder.app"))
         icon.fix(width: Sample.iconSize, height: Sample.iconSize)
-        let header = row(
-            [icon, NSTextField.label(app, size: Sample.headerTextSize)], spacing: Sample.iconGap)
+        let header = row([
+            icon, NSTextField.label(app, size: Sample.headerTextSize), flexibleGap(),
+            NSImageView.settingsGear().fix(width: Design.Icon.columnWidth),
+        ], spacing: Sample.iconGap)
         header.edgeInsets.left = Sample.rowInset
-        header.fix(height: Sample.headerHeight)
+        header.edgeInsets.right = Sample.rowInset
+        header.fix(width: Sample.rowWidth, height: Sample.headerHeight)
 
         let rows = windows.enumerated().map { index, window in
             sampleRow(window, isSelected: index == 1)
@@ -158,6 +161,12 @@ final class GuidePicture: NSView {
         return row
     }
 
+    private static func flexibleGap() -> NSView {
+        let gap = NSView()
+        gap.setContentHuggingPriority(.init(1), for: .horizontal)
+        return gap
+    }
+
     private static func sentence(_ key: String, around view: NSView) -> [NSView] {
         let parts = L10n.text(key).components(separatedBy: "%@")
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -176,13 +185,8 @@ final class GuidePicture: NSView {
     private static func sampleRow(_ window: SwitcherPanel.Window, isSelected: Bool) -> NSView {
         let title = NSTextField.label(
             window.title, size: Metrics.bodySize, weight: window.isCurrent ? .semibold : .regular)
-        let gap = NSView()
-        gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        var views = [title, gap]
-        if let mark = window.mark(
-            minimisedSize: Sample.minimisedSize, currentSize: Sample.currentSize) {
-            views.append(mark.fix(width: Sample.markWidth))
-        }
+        var views = [title, flexibleGap()]
+        if let mark = window.mark() { views.append(mark.fix(width: Design.Icon.columnWidth)) }
         let content = row(views, spacing: 0)
         content.edgeInsets = NSEdgeInsets(
             top: 0, left: Sample.rowInset, bottom: 0, right: Sample.rowInset)

@@ -6,13 +6,16 @@ import os
 @MainActor
 final class SwitchController {
     private let log = Logger(subsystem: "local.opttab", category: "switch")
-    private let panel = SwitcherPanel()
-    private var state = SwitchState<AppWindow>()
+    // Not private, so that the tests can start a switch without another app's windows.
+    let panel = SwitcherPanel()
+    var state = SwitchState<AppWindow>()
     private var timer: Timer?
-    private var hotkeys: HotkeyManager?
+    private var hotkeys: Hotkeys?
     private let targetApp: () -> NSRunningApplication?
     private let showGuide: (NSRunningApplication, _ refused: Bool) -> Void
     private let appAnswered: (NSRunningApplication) -> Void
+    private let showMenu: (NSPoint) -> Void
+    private let activate: @Sendable (AppWindow) -> Void
     /// Off the main thread, so that a slow app cannot freeze the panel's fade.
     /// Serial, so that a new switch sees the result of the last one.
     private let accessibility = DispatchQueue(label: "local.opttab.accessibility", qos: .userInteractive)
@@ -20,19 +23,31 @@ final class SwitchController {
     var hotkeysRegistered: Bool { hotkeys?.isRegistered ?? false }
 
     /// `showGuide` gets the app that cannot be controlled, and whether the app itself refused although
-    /// macOS reported access. `appAnswered` gets an app whose windows could be read.
+    /// macOS reported access. `appAnswered` gets an app whose windows could be read. `showMenu` gets
+    /// the place for the top right corner of the menu. The tests replace the last two, which reach
+    /// the system.
     init(
         targetApp: @escaping () -> NSRunningApplication?,
         showGuide: @escaping (NSRunningApplication, _ refused: Bool) -> Void,
-        appAnswered: @escaping (NSRunningApplication) -> Void
+        appAnswered: @escaping (NSRunningApplication) -> Void,
+        showMenu: @escaping (NSPoint) -> Void,
+        makeHotkeys: (@escaping (HotkeyManager.Action) -> Void) -> Hotkeys = HotkeyManager.init,
+        activate: @escaping @Sendable (AppWindow) -> Void = { _ = WindowCycler.activate($0) }
     ) {
         self.targetApp = targetApp
         self.showGuide = showGuide
         self.appAnswered = appAnswered
-        hotkeys = HotkeyManager { [weak self] in self?.handle($0) }
+        self.showMenu = showMenu
+        self.activate = activate
+        hotkeys = makeHotkeys { [weak self] in self?.handle($0) }
         panel.onClick = { [weak self] index in
             guard let self, let window = state.choose(index) else { return }
             finish(activating: window)
+        }
+        panel.onSettings = { [weak self] corner in
+            guard let self, state.openSettings() else { return }
+            finish(activating: nil)
+            self.showMenu(corner)
         }
     }
 
@@ -120,7 +135,7 @@ final class SwitchController {
         self.timer = timer
     }
 
-    private func tick() {
+    func tick() {
         let action = state.tick(
             now: ProcessInfo.processInfo.systemUptime,
             optionDown: CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate),
@@ -149,6 +164,6 @@ final class SwitchController {
         timer = nil
         hotkeys?.setPanelKeysEnabled(false)
         panel.dismiss()
-        if let window { accessibility.async { WindowCycler.activate(window) } }
+        if let window { accessibility.async { [activate] in activate(window) } }
     }
 }

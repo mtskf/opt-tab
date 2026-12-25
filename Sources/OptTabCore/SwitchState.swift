@@ -71,6 +71,14 @@ public struct SwitchState<Window: Equatable> {
         return commit()
     }
 
+    /// Ends the switch without changing the window. False if it had already ended, so that a second
+    /// press while the panel fades out does not open the settings again.
+    public mutating func openSettings() -> Bool {
+        guard isActive else { return false }
+        cancel()
+        return true
+    }
+
     /// Ends the switch and returns the selected window.
     public mutating func commit() -> Window? {
         guard isActive else { return nil }

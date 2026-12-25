@@ -7,6 +7,8 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let log = Logger(subsystem: "local.opttab", category: "app")
     private var statusItem: NSStatusItem?
+    /// Shows or hides the menu bar icon. Set at launch, or by the tests.
+    var showIcon: (Bool) -> Void = { _ in }
     private var controller: SwitchController?
     private lazy var guide = PermissionGuide(
         openSettings: SystemAccess.openSettings,
@@ -23,30 +25,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self?.updateIcon()
                 self?.guide.show(for: app, takingFocus: false, refused: refused)
             },
-            appAnswered: { [weak self] in self?.guide.appAnswered($0) })
+            appAnswered: { [weak self] in self?.guide.appAnswered($0) },
+            showMenu: { [weak self] in self?.showMenu(withTopRightAt: $0) })
 
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(appActivated),
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        let menu = NSMenu()
-        menu.delegate = self
-        item.menu = menu
+        item.menu = makeMenu()
+        showIcon = { item.isVisible = $0 }
+        showIcon(SettingsStore.showsIcon)
         statusItem = item
         updateIcon()
 
-        showGuideWithoutAccess()
+        if GuideEntry.opensByItself(hasAnyAccess: AXIsProcessTrusted()) { showGuideWithoutAccess() }
     }
 
-    /// Opening the app again, from Finder or Spotlight, is like starting it.
+    /// Opening the app again, from Finder or Spotlight.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        showGuideWithoutAccess()
+        reopen(hasAnyAccess: AXIsProcessTrusted())
         return false
     }
 
+    func reopen(hasAnyAccess: Bool) {
+        let reopening = Reopening(hasAnyAccess: hasAnyAccess, showsIcon: SettingsStore.showsIcon)
+        if reopening.restoresIcon { setIconVisible(true) }
+        if reopening.opensGuide { showGuideWithoutAccess() }
+    }
+
     private func showGuideWithoutAccess() {
-        guard GuideEntry.opensByItself(hasAnyAccess: AXIsProcessTrusted()) else { return }
         log.info("No access to any app yet")
         showGuide()
     }
@@ -58,17 +66,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Menu
 
+    /// The same menu for the menu bar and the panel. `menuNeedsUpdate` fills it.
+    private func makeMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.delegate = self
+        return menu
+    }
+
+    /// Opens the menu of the panel's gear, without activating this app.
+    private func showMenu(withTopRightAt corner: NSPoint) {
+        // The menu blocks until it closes, so the press that opens it has to end first. Unlike the
+        // main queue, a run loop block does not hold up other work on that queue meanwhile.
+        RunLoop.main.perform { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let menu = self.makeMenu()
+                // Filled now, because its width decides where it starts.
+                self.menuNeedsUpdate(menu)
+                menu.popUp(
+                    positioning: nil, at: NSPoint(x: corner.x - menu.size.width, y: corner.y), in: nil)
+            }
+        }
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         updateIcon()
         menu.removeAllItems()
 
-        menu.addItem(label("Next: ⌥⇥    Previous: ⌥⇧⇥"))
         if controller?.hotkeysRegistered != true {
             menu.addItem(label("Hotkeys could not be registered"))
+            menu.addItem(.separator())
         }
-        menu.addItem(.separator())
         menu.addItem(item("Include Minimised Windows", #selector(toggleMinimised),
                           on: SettingsStore.includeMinimised))
+        menu.addItem(item("Show Icon in Menu Bar", #selector(toggleIcon), on: SettingsStore.showsIcon))
         menu.addItem(item("Launch at Login", #selector(toggleLogin),
                           on: SMAppService.mainApp.status == .enabled))
         menu.addItem(.separator())
@@ -111,6 +142,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleMinimised() {
         SettingsStore.includeMinimised.toggle()
+    }
+
+    @objc private func toggleIcon() { setIconVisible(!SettingsStore.showsIcon) }
+
+    private func setIconVisible(_ visible: Bool) {
+        SettingsStore.showsIcon = visible
+        showIcon(visible)
     }
 
     @objc private func toggleLogin() {

@@ -1,6 +1,6 @@
 /// How the guide is reached: by itself, or from the menu.
 public enum GuideEntry {
-    /// When OptTab is opened, for the first time or again from Finder or Spotlight. Someone who already
+    /// When OptTab is opened, for the first time or again (see `Reopening`). Someone who already
     /// allowed it opens the guide from the menu.
     public static func opensByItself(hasAnyAccess: Bool) -> Bool { !hasAnyAccess }
 

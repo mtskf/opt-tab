@@ -19,6 +19,21 @@ the current window and stay there while the selection moves. A Dock icon marks m
 title that is too long for its row is shortened in the middle. A long list scrolls to keep the
 selection in view.
 
+## Menu and settings
+
+The menu bar icon opens the menu. The gear at the top right of the panel opens the same menu: click it
+while you hold ⌥. That cancels the switch and closes the panel, and you can then release ⌥. The menu has:
+
+- Include Minimised Windows: whether the panel lists them.
+- Show Icon in Menu Bar: turn it off to hide the icon. OptTab keeps running.
+- Launch at Login.
+- OptTab Guide… (and the state of the permission before macOS 27.3), and Quit OptTab.
+
+To bring a hidden icon back, open OptTab again from Finder or Spotlight while it is running. This turns
+the setting on again. The gear also leads to the setting, but only where the panel opens: not in an app
+whose only window is not minimised, for example, and not if the hotkeys could not be registered. The
+icon stays hidden when OptTab starts, so if it was not running, open it twice.
+
 ## Build
 
 Needs the Xcode Command Line Tools with the macOS 27.3 SDK or later; Xcode is not required. An
@@ -92,7 +107,8 @@ Privacy & Security > Accessibility. The guide notices this in the same way.
 Choose OptTab Guide… in the menu. If the app in front is allowed, this shows only the two slides about
 using OptTab; if only others are, it names the app. Closing the guide then leaves OptTab running.
 Pressing ⌥⇥ in an app without access also opens the guide. Opening OptTab, or opening it again from
-Finder or Spotlight, shows the guide only while OptTab has no access to any app.
+Finder or Spotlight, shows the guide only while OptTab has no access to any app. Opening it again also
+brings back a hidden menu bar icon.
 
 ### Rebuilding
 
@@ -131,7 +147,8 @@ self-signed certificate should avoid this (not tested here):
 - OptTab uses it to read the front app's window list, and each window's type, title, minimised and
   main state, and which one is focused; and to restore, make main and raise the window you choose.
 - Titles are read when the panel opens and dropped when it closes. They are not logged, stored or
-  sent. The only setting the app stores is whether to include minimised windows.
+  sent. The app stores two settings: whether to include minimised windows, and whether to show the
+  menu bar icon. macOS also remembers for the app whether that icon is visible.
 - Hotkeys are registered with the system, which reports only those combinations. Esc and the four
   arrow keys are registered only during a switch, and the Option key state is read only during a
   switch. There is no event tap and no keyboard monitoring.
@@ -148,11 +165,11 @@ The last command should print nothing. The app is not sandboxed, and it is not n
 
 ## Manual tests
 
-Automated tests cover the selection logic, the panel's rows, header, scrolling and size, and
-restoring and raising the test app's windows. They do not cover the keys, the mouse and the system
-settings below. Items 1 to 4 and the long list in 5 were checked once with test windows on macOS
-27.3, in dark mode, but only the arrows went through the whole list, not ⇥. The rest has not been
-tested yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
+Automated tests cover the selection logic, the panel's rows, header, gear, scrolling and size, the menu
+item for the icon, what opening OptTab again does, and restoring and raising the test app's windows.
+They do not cover the keys, the mouse and the system settings below. Items 1 to 4 and the long list in
+5 were checked once with test windows on macOS 27.3, in dark mode, but only the arrows went through the
+whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
 
 1. Open 3 or more windows. Hold ⌥ and press ⇥ repeatedly: every window is reached, and it wraps.
    Repeat with ⇧, with ↑ and ↓, and with ← and →. No window changes until ⌥ is released.
@@ -194,9 +211,18 @@ tested yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
     in the menu and do the same: only the other two are listed. Quit OptTab and open it again: the
     menu item is still unchecked, and the app's panel still lists two. Turn the setting on again: all
     three are listed.
+15. Hold ⌥, press ⇥ and click the gear: the panel closes, the menu opens in its place, and the app in
+    front stays in front. Release ⌥: the menu stays open and no window changes. Choose an item, and
+    separately close the menu with Esc and with a click elsewhere. Then type: the text goes to the same
+    window as before. Repeat with a long click on the gear, on a second display, and with VoiceOver,
+    which reads the gear as Settings.
+16. Turn off Show Icon in Menu Bar, once from the menu bar and once from the gear: the icon goes away
+    and ⌥⇥ still works. Open OptTab again from Finder: the icon is back, the setting is checked, and no
+    guide appears. Hide the icon, quit OptTab and open it: the icon stays hidden. Open it again: the
+    icon is back. Hide it, remove the access and open OptTab again: the icon is back and the guide opens.
 
-If the keys do nothing, open the menu: it says so if the hotkeys could not be registered. If it does
-not, watch the log below while pressing ⌥⇥ in an app:
+If the keys do nothing, open the menu (if its icon is hidden, open OptTab again first): it says so if
+the hotkeys could not be registered. If it does not, watch the log below while pressing ⌥⇥ in an app:
 
 - A line with window counts: the key arrived and the windows were read. With one listed window there is
   nothing to switch to, unless it is minimised and Include Minimised Windows is on.

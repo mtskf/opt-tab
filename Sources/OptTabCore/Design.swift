@@ -2,6 +2,17 @@ import AppKit
 
 /// Every size, radius and duration of the interface, in one place.
 enum Design {
+    /// The icons at the right edge of the panel, and of its sample in the guide.
+    enum Icon {
+        // Point sizes, chosen for the width that is drawn: 16 pt for the gear and the Dock, 12 pt for
+        // the dot. How a point size relates to that width differs by symbol.
+        static let settingsSize: CGFloat = 15.75
+        static let minimisedSize: CGFloat = 14.25
+        static let currentSize: CGFloat = 12.5
+        /// All icons are centred in a column of this width.
+        static let columnWidth: CGFloat = 20
+    }
+
     enum Panel {
         static let width: CGFloat = 560
         static let screenMargin: CGFloat = 40
@@ -15,11 +26,9 @@ enum Design {
         /// Space between the text and the edge of its row. The header lines up with it.
         static let rowInset: CGFloat = 14
         static let titleSize: CGFloat = 16
-        static let minimisedSize: CGFloat = 16
-        static let currentSize: CGFloat = 11
-        /// Both icons are centred in a column of this width, which fits the wider one.
-        static let markWidth: CGFloat = 23
-        /// Between a title and the icon at the right edge.
+        /// The square around the gear that can be pressed.
+        static let settingsTarget: CGFloat = 28
+        /// Between a text and the icon at the right edge.
         static let textGap: CGFloat = 12
         static let rowRadius: CGFloat = 12
         /// Behind the selected row. Stronger than the system fills, which stop at about 10%, because
@@ -105,9 +114,6 @@ enum Design {
         /// Shares its centre with the corner of the panel.
         static let rowRadius = radius - padding
         static let rowInset: CGFloat = 12
-        static let markWidth: CGFloat = 18
-        static let minimisedSize: CGFloat = 13
-        static let currentSize: CGFloat = 9
         static let shadowRadius: CGFloat = 16
         static let shadowDrop: CGFloat = 4
         static let shadowAlpha: CGFloat = 0.25
