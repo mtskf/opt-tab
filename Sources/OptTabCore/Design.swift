@@ -43,20 +43,97 @@ enum Design {
     }
 
     enum Guide {
-        static let width: CGFloat = 440
-        static let margin: CGFloat = 40
+        static let width: CGFloat = 460
+        static let height: CGFloat = 480
+        static let radius: CGFloat = 16
+        /// The widest line of text, and the picture of the settings.
+        static let textWidth: CGFloat = 380
         static let screenMargin: CGFloat = 24
-        static let topMargin: CGFloat = 52
-        static let bottomMargin: CGFloat = 32
+
+        // Distances from the top of the card. They are the same on every slide.
+        static let pictureCenter: CGFloat = 138
+        static let headlineCenter: CGFloat = 281
+        static let statusCenter: CGFloat = 382
+        static let statusGap: CGFloat = 6
+        static let buttonCenter: CGFloat = 416
+        static let footerCenter: CGFloat = 454
+        /// From the middle of the headline to the top of the message.
+        static let messageGap: CGFloat = 19
+        // Without a button, picture and text together are in the middle of the card.
+        static let readyPictureCenter: CGFloat = 184
+        // The explanation of a problem is longer, so it starts higher.
+        static let problemPictureCenter: CGFloat = 100
+        static let problemHeadlineCenter: CGFloat = 196
+
+        static let headlineSize: CGFloat = 21
+        static let bodySize: CGFloat = 13
+        static let lineHeight: CGFloat = 19
+        static let buttonWidth: CGFloat = 220
+        static let buttonHeight: CGFloat = 30
+        static let buttonRadius: CGFloat = 7
+        static let footerMargin: CGFloat = 24
+        static let footerButtonHeight: CGFloat = 24
+        static let footerButtonRadius: CGFloat = 5
+        static let dotSize: CGFloat = 7
+        static let dotSpacing: CGFloat = 14
+
+        static let welcomeIconSize: CGFloat = 36
+        static let welcomeSize: CGFloat = 23
         static let keyHeight: CGFloat = 76
         static let optionKeyWidth: CGFloat = 92
         static let tabKeyWidth: CGFloat = 116
         static let keyRadius: CGFloat = 16
         static let keySpacing: CGFloat = 10
-        static let headlineSize: CGFloat = 22
-        static let bodySize: CGFloat = 13
-        static let footnoteSize: CGFloat = 11
-        static let buttonWidth: CGFloat = 220
+        static let welcomeIconGap: CGFloat = 12
+        static let welcomeGap: CGFloat = 40
+        static let keySymbolSize: CGFloat = 22
+        static let keySymbolInset = NSSize(width: 12, height: 8)
+        static let keyNameInset = NSSize(width: 13, height: 10)
+        static let checkmarkSize: CGFloat = 84
+    }
+
+    /// The small switcher panel on the second slide.
+    enum GuideSample {
+        static let radius: CGFloat = 20
+        static let padding: CGFloat = 10
+        static let headerHeight: CGFloat = 28
+        static let headerTextSize: CGFloat = 11
+        static let iconSize: CGFloat = 16
+        static let iconGap: CGFloat = 8
+        static let rowWidth: CGFloat = 310
+        static let rowHeight: CGFloat = 34
+        /// Shares its centre with the corner of the panel.
+        static let rowRadius = radius - padding
+        static let rowInset: CGFloat = 12
+        static let markWidth: CGFloat = 18
+        static let minimisedSize: CGFloat = 13
+        static let currentSize: CGFloat = 9
+        static let shadowRadius: CGFloat = 16
+        static let shadowDrop: CGFloat = 4
+        static let shadowAlpha: CGFloat = 0.25
+    }
+
+    /// The drawing of System Settings on the third slide.
+    enum GuideSettings {
+        static let radius: CGFloat = 14
+        static let padding: CGFloat = 13
+        static let rowGap: CGFloat = 9
+        static let titleSize: CGFloat = 11
+        static let lightSize: CGFloat = 9
+        static let lightGap: CGFloat = 5
+        static let textSize: CGFloat = 12
+        static let plusSize: CGFloat = 14
+        static let partGap: CGFloat = 8
+        static let badgeSize: CGFloat = 21
+        static let keyHeight: CGFloat = 27
+        static let keyRadius: CGFloat = 7
+        static let keyPadding: CGFloat = 10
+        static let keyGap: CGFloat = 6
+        static let appIconSize: CGFloat = 15
+        static let switchSize = NSSize(width: 28, height: 16)
+        static let switchInset: CGFloat = 2
+        static let edgeWidth: CGFloat = 1
+        static let strongEdgeWidth: CGFloat = 2
     }
 
     enum Motion {

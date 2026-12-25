@@ -1,21 +1,27 @@
 import AppKit
 
-/// Explains the permission, and notices when it is granted. It never activates this app, so
-/// Option+Tab keeps working on the app behind it.
+/// Shows how to use OptTab, explains the permission, and notices when it is granted. It never
+/// activates this app, so Option+Tab keeps working on the app behind it.
 @MainActor
 public final class PermissionGuide: NSObject, NSWindowDelegate {
     private let openSettings: () -> Void
+    private let quit: () -> Void
     private let onChange: () -> Void
-    private var window: NSPanel?
+    private var window: GuideWindow?
+    private var view: GuideView?
     private var timer: Timer?
-    private var state = GuideState.needsPermission
+    private var flow = GuideFlow(opening: .needsPermission)
     /// The app in front, or the one the user tried to switch windows in.
     private var app: NSRunningApplication?
     private var refusals = Refusals()
 
     /// `onChange` runs when the permission changes while the guide is open.
-    public init(openSettings: @escaping () -> Void, onChange: @escaping () -> Void) {
+    public init(
+        openSettings: @escaping () -> Void, quit: @escaping () -> Void,
+        onChange: @escaping () -> Void
+    ) {
         self.openSettings = openSettings
+        self.quit = quit
         self.onChange = onChange
     }
 
@@ -24,23 +30,16 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
     public func show(for app: NSRunningApplication?, takingFocus: Bool, refused: Bool = false) {
         self.app = app
         if refused, let app { refusals.add(Self.id(of: app)) }
+        let state = currentState()
         if window == nil {
-            state = currentState()
-            let window = Self.makeWindow()
-            window.delegate = self
-            window.contentView = makeView()
-            window.setContentSize(window.contentView?.fittingSize ?? .zero)
-            // At the side, to leave room for System Settings.
-            if let screen = NSScreen.main?.visibleFrame {
-                window.setFrameTopLeftPoint(NSPoint(
-                    x: screen.maxX - window.frame.width - Design.Guide.screenMargin,
-                    y: screen.maxY - Design.Guide.screenMargin))
-            }
-            self.window = window
-            updateLevel()
-            startChecking()
+            flow = GuideFlow(opening: state)
+            open()
         } else {
-            check()
+            let (oldState, oldPage) = (flow.state, flow.page)
+            flow.reopen(with: state)
+            window?.isOnTop = flow.isOnTop
+            if flow.state != oldState { onChange() }
+            if flow.state != oldState || flow.page != oldPage { showPage() }
         }
         if takingFocus {
             window?.makeKeyAndOrderFront(nil)
@@ -71,44 +70,58 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
         })
     }
 
-    /// Stays above System Settings until the guide has nothing left to fix.
-    private func updateLevel() {
-        window?.level = state == .ready ? .normal : .floating
-    }
-
     public func windowWillClose(_ notification: Notification) {
         timer?.invalidate()
         timer = nil
         window = nil
+        view = nil
     }
 
-    /// The window without its permission check, for the review images.
-    public static func view(
-        state: GuideState, isPerApp: Bool, openSettings: @escaping () -> Void,
-        done: @escaping () -> Void
-    ) -> NSView {
-        GuideView(state: state, isPerApp: isPerApp, openSettings: openSettings, done: done)
+    /// The guide without its window and permission check, for the review images.
+    public static func view(flow: GuideFlow, isPerApp: Bool) -> NSView {
+        let view = GuideView { _ in }
+        view.show(flow, isPerApp: isPerApp)
+        return view
     }
 
-    private static func makeWindow() -> NSPanel {
-        let window = NSPanel(
-            contentRect: .zero,
-            styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
-            backing: .buffered, defer: true)
-        window.title = "OptTab"
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.isMovableByWindowBackground = true
-        window.isReleasedWhenClosed = false
-        window.hidesOnDeactivate = false
-        return window
+    /// What must not move from slide to slide, in a view from `view(flow:isPerApp:)`.
+    public static let fixedParts = [
+        GuideView.headlineID, GuideView.messageID, GuideView.mainButtonID,
+    ]
+
+    private func open() {
+        let view = GuideView { [weak self] in self?.press($0) }
+        view.show(flow, isPerApp: SystemAccess.isPerApp)
+        let window = GuideWindow(view: view)
+        window.delegate = self
+        window.onCancel = { [weak self] in
+            if self?.flow.canClose == true { self?.press(.close) }
+        }
+        // At the side, to leave room for System Settings.
+        if let screen = NSScreen.main?.visibleFrame {
+            window.setFrameTopLeftPoint(NSPoint(
+                x: screen.maxX - window.frame.width - Design.Guide.screenMargin,
+                y: screen.maxY - Design.Guide.screenMargin))
+        }
+        self.window = window
+        self.view = view
+        startChecking()
     }
 
-    private func makeView() -> NSView {
-        Self.view(
-            state: state, isPerApp: SystemAccess.isPerApp, openSettings: openSettings
-        ) { [weak self] in
-            self?.window?.close()
+    private func press(_ button: GuideFlow.Button) {
+        switch button {
+        case .next:
+            flow.goForward()
+            showPage()
+        case .back:
+            flow.goBack()
+            showPage()
+        case .openSettings:
+            flow.openedSettings()
+            window?.isOnTop = flow.isOnTop
+            openSettings()
+        case .close: window?.close()
+        case .quit: quit()
         }
     }
 
@@ -122,244 +135,75 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
     }
 
     private func check() {
-        let newState = currentState()
-        guard newState != state, let window else { return }
-        state = newState
-        updateLevel()
+        guard let window else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let oldState = flow.state
+        flow.update(currentState(), now: now)
+        if flow.shouldClose(now: now) { return window.close() }
+        guard flow.state != oldState else { return }
+        window.isOnTop = flow.isOnTop
         onChange()
-
-        let view = makeView()
-        let size = view.fittingSize
-        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
-        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
-        view.alphaValue = 0
-        window.contentView = view
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Design.Motion.duration(Design.Motion.guide)
-            window.animator().setFrame(frame, display: true)
-            view.animator().alphaValue = 1
+        showPage()
+        if flow.page == .ready {
+            // The repeating check could come up to a second late.
+            let timer = Timer(timeInterval: GuideFlow.readyDuration, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.check() }
+            }
+            RunLoop.main.add(timer, forMode: .common)
         }
+    }
+
+    private func showPage() {
+        guard let window, let view else { return }
+        view.show(flow, isPerApp: SystemAccess.isPerApp, animated: true)
         NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
-            .announcement: L10n.text(state.status.text),
+            .announcement: view.announcement,
             .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
     }
 }
 
-private extension GuideState {
-    /// The line above the button. The text is also announced to VoiceOver, and is a key for `L10n`.
-    var status: (symbol: String, text: String) {
-        switch self {
-        case .needsPermission, .needsApp: ("circle.dotted", "Waiting for permission")
-        case .refused: ("exclamationmark.circle", "Access was refused")
-        case .ready: ("checkmark.circle.fill", "Access is allowed")
+/// A card without a title bar. It can take the keyboard, but does not activate this app.
+final class GuideWindow: NSPanel {
+    var onCancel: (() -> Void)?
+    /// Above the windows of other apps, but still below the switcher panel.
+    var isOnTop = true { didSet { updateLevel() } }
+
+    init(view: NSView) {
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: Design.Guide.width, height: Design.Guide.height),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        updateLevel()
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        // Not visible, but read by VoiceOver. A borderless window has no useful role by itself.
+        title = "OptTab"
+        setAccessibilitySubrole(.floatingWindow)
+        contentView = view
+        // The view sets the order of its buttons.
+        autorecalculatesKeyViewLoop = false
+        initialFirstResponder = view
+    }
+
+    private func updateLevel() { level = isOnTop ? .floating : .normal }
+
+    /// Windows without a title bar refuse this by default.
+    override var canBecomeKey: Bool { true }
+
+    /// The keys that no button handled.
+    override func keyDown(with event: NSEvent) {
+        switch event.charactersIgnoringModifiers {
+        case "\t": selectNextKeyView(nil)
+        case "\u{19}": selectPreviousKeyView(nil)
+        case "\u{1b}": onCancel?()
+        default: super.keyDown(with: event)
         }
     }
-}
 
-private final class GuideView: NSView {
-    private typealias Metrics = Design.Guide
-    private let openSettings: () -> Void
-    private let done: () -> Void
-    private static let textWidth = Metrics.width - 2 * Metrics.margin
-
-    init(
-        state: GuideState, isPerApp: Bool, openSettings: @escaping () -> Void,
-        done: @escaping () -> Void
-    ) {
-        self.openSettings = openSettings
-        self.done = done
-        super.init(frame: .zero)
-
-        let keys = NSStackView(views: [
-            KeycapView(symbol: "⌥", name: "option", width: Metrics.optionKeyWidth),
-            KeycapView(symbol: "⇥", name: "tab", width: Metrics.tabKeyWidth),
-        ])
-        keys.spacing = Metrics.keySpacing
-        // Keep its own width, so that the column centres it instead of stretching it.
-        keys.setHuggingPriority(.required, for: .horizontal)
-        keys.setAccessibilityElement(true)
-        keys.setAccessibilityRole(.image)
-        keys.setAccessibilityLabel(L10n.text("Option key and Tab key"))
-
-        let headline: String, message: String
-        switch state {
-        case .needsPermission:
-            headline = L10n.text("Allow OptTab to switch windows")
-            message = L10n.text(isPerApp
-                ? "OptTab needs your permission to list and switch the current app's windows."
-                : "OptTab needs Accessibility access to list and switch the current app's windows.")
-        case .needsApp(let name):
-            headline = String(format: L10n.text("%@ is not allowed yet"), name)
-            message = String(
-                format: L10n.text("To switch its windows, add %@ to OptTab's list in System Settings."),
-                name)
-        case .refused(let name):
-            headline = String(format: L10n.text("%@ refused access"), name)
-            message = String(
-                format: L10n.text("macOS reports that OptTab is allowed, but %@ refused its request. Press ⌥⇥ in that app to try again. If it still fails, remove OptTab from the list in System Settings and add it again."),
-                name)
-        case .ready:
-            headline = L10n.text("OptTab is ready")
-            message = L10n.text("Hold Option and press Tab to switch windows")
-        }
-        let isReady = state == .ready
-        let button = NSButton(
-            title: L10n.text(isReady ? "Done" : "Open System Settings"), target: self,
-            action: isReady ? #selector(donePressed) : #selector(openSettingsPressed))
-        button.controlSize = .large
-        button.bezelColor = .controlAccentColor
-        button.keyEquivalent = "\r"
-        button.widthAnchor.constraint(equalToConstant: Metrics.buttonWidth).isActive = true
-
-        let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .centerX
-        stack.spacing = 0
-        func add(_ view: NSView, after gap: CGFloat) {
-            if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(gap, after: last) }
-            stack.addArrangedSubview(view)
-        }
-        add(keys, after: 0)
-        func addNote(_ key: String, after gap: CGFloat) {
-            add(Self.text(L10n.text(key), size: Metrics.footnoteSize, secondary: true), after: gap)
-        }
-        add(Self.text(headline, size: Metrics.headlineSize, weight: .semibold), after: 28)
-        add(Self.text(message, size: Metrics.bodySize, secondary: true), after: 8)
-        if state == .needsPermission { add(Self.steps(isPerApp: isPerApp), after: 24) }
-        add(Self.status(state.status), after: 24)
-        add(button, after: 16)
-        if state == .needsPermission {
-            addNote(isPerApp
-                ? "The macOS warnings are expected: this permission is powerful."
-                : "Already on but not working, for example after a rebuild? Remove OptTab from the list and add it again.",
-                after: 24)
-            addNote("OptTab needs no Screen Recording or Input Monitoring permission and has no network code.",
-                    after: 8)
-        } else if isReady, isPerApp {
-            add(settingsLink(), after: 24)
-        }
-
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: Metrics.width),
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.topMargin),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Metrics.bottomMargin),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.margin),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.margin),
-        ])
-    }
-
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.windowBackgroundColor.setFill()
-        bounds.fill()
-    }
-
-    @objc private func openSettingsPressed() { openSettings() }
-    @objc private func donePressed() { done() }
-
-    private func settingsLink() -> NSButton {
-        let title = L10n.text("An app does not work? Open System Settings")
-        let link = NSButton(title: title, target: self, action: #selector(openSettingsPressed))
-        link.isBordered = false
-        link.attributedTitle = NSAttributedString(string: title, attributes: [
-            .font: NSFont.systemFont(ofSize: Metrics.footnoteSize),
-            .foregroundColor: NSColor.labelColor,
-            .underlineStyle: NSUnderlineStyle.single.rawValue,
-        ])
-        link.alphaValue = Design.secondaryAlpha
-        return link
-    }
-
-    private static func text(
-        _ string: String, size: CGFloat, weight: NSFont.Weight = .regular, secondary: Bool = false,
-        alignment: NSTextAlignment = .center, width: CGFloat = textWidth
-    ) -> NSTextField {
-        let field = NSTextField.label(string, size: size, weight: weight, secondary: secondary)
-        field.alignment = alignment
-        field.lineBreakMode = .byWordWrapping
-        field.maximumNumberOfLines = 0
-        field.preferredMaxLayoutWidth = width
-        return field
-    }
-
-    private static func steps(isPerApp: Bool) -> NSView {
-        // From macOS 27.3; the button names are those of the settings pane.
-        let steps = isPerApp ? [
-            "Open System Settings.",
-            "Press + and choose OptTab, under “Recently Requested” or with “Choose App…”.",
-            "Choose “Override System Protections” for all apps, or “Choose Apps” for only some. Then confirm the warnings.",
-        ] : [
-            "Open System Settings.", "Turn on OptTab under Privacy & Security > Accessibility.",
-            "Come back here.",
-        ]
-        let rows = steps.enumerated().map { index, step in
-            let number = NSTextField.label("\(index + 1)", size: Metrics.bodySize, weight: .semibold)
-            number.widthAnchor.constraint(equalToConstant: 12).isActive = true
-            let row = NSStackView(views: [
-                number,
-                text(L10n.text(step), size: Metrics.bodySize, alignment: .left, width: textWidth - 24),
-            ])
-            row.alignment = .firstBaseline
-            row.spacing = 12
-            return row
-        }
-        let stack = NSStackView(views: rows)
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 8
-        return stack
-    }
-
-    private static func status(_ status: (symbol: String, text: String)) -> NSView {
-        let symbol = NSImage(
-            systemSymbolName: status.symbol, accessibilityDescription: nil) ?? NSImage()
-        let icon = NSImageView(image: symbol)
-        icon.contentTintColor = .labelColor
-        let label = NSTextField.label(
-            L10n.text(status.text), size: Metrics.bodySize, weight: .medium)
-        let row = NSStackView(views: [icon, label])
-        row.spacing = 6
-        row.setHuggingPriority(.required, for: .horizontal)
-        return row
-    }
-}
-
-/// A key as on a Mac keyboard: symbol at the top right, name at the bottom left.
-private final class KeycapView: NSView {
-    private typealias Metrics = Design.Guide
-
-    init(symbol: String, name: String, width: CGFloat) {
-        super.init(frame: .zero)
-        let symbol = NSTextField.label(symbol, size: 22, weight: .light)
-        let name = NSTextField.label(name, size: 13)
-        for view in [symbol, name] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            view.setAccessibilityElement(false)
-            addSubview(view)
-        }
-        NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: width),
-            heightAnchor.constraint(equalToConstant: Metrics.keyHeight),
-            symbol.topAnchor.constraint(equalTo: topAnchor, constant: 8),
-            symbol.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            name.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10),
-            name.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 13),
-        ])
-    }
-
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let key = NSBezierPath(
-            roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
-            xRadius: Metrics.keyRadius, yRadius: Metrics.keyRadius)
-        NSColor.quaternarySystemFill.setFill()
-        key.fill()
-        (Design.increasesContrast ? NSColor.labelColor : .tertiaryLabelColor).setStroke()
-        key.stroke()
-    }
+    /// Esc, when AppKit handles it before `keyDown`.
+    override func cancelOperation(_ sender: Any?) { onCancel?() }
 }

@@ -40,8 +40,8 @@ import OptTabCore
         check("system language \(system) uses \(expected)", chosen == expected)
         guard let path = bundle.path(forResource: expected, ofType: "lproj"),
               let strings = Bundle(path: path) else { check("\(expected) loads", false); continue }
-        let text = strings.localizedString(forKey: "Done", value: nil, table: nil)
-        check("\(expected) text is \(text)", text == (expected == "ja" ? "完了" : "Done"))
+        let text = strings.localizedString(forKey: "Next", value: nil, table: nil)
+        check("\(expected) text is \(text)", text == (expected == "ja" ? "次へ" : "Next"))
     }
     check("app icon loads", bundle.image(forResource: "AppIcon")?.isValid == true)
     exit(passed ? 0 : 1)

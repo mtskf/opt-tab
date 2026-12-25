@@ -16,6 +16,27 @@ public final class SwitcherPanel: NSPanel {
             self.isCurrent = isCurrent
         }
 
+        /// What VoiceOver reads for the row.
+        var spokenTitle: String {
+            // A minimised window is never the current one.
+            if isMinimised { return String(format: L10n.text("%@, minimised"), title) }
+            if isCurrent { return String(format: L10n.text("%@, current window"), title) }
+            return title
+        }
+
+        /// The icon at the right edge of the row.
+        func mark(minimisedSize: CGFloat, currentSize: CGFloat) -> NSImageView? {
+            // Full label colour everywhere in the panel, because dimmed text and icons can have too
+            // little contrast on glass over a mid-grey backdrop.
+            if isMinimised {
+                return .symbol("dock.arrow.down.rectangle", size: minimisedSize, color: .labelColor)
+            }
+            if isCurrent {
+                return .symbol("circle.fill", size: currentSize, color: .controlAccentColor)
+            }
+            return nil
+        }
+
         /// The rows of a switch, in its order.
         public static func list<Item>(
             of state: SwitchState<Item>, titles: [String], isMinimised: (Item) -> Bool
@@ -238,24 +259,9 @@ private final class RowView: NSView {
 
     init(_ item: SwitcherPanel.Window, onClick: @escaping () -> Void) {
         self.onClick = onClick
-        let label: String
-        var weight = NSFont.Weight.regular
-        // A minimised window is never the current one.
-        if item.isMinimised {
-            // Full label colour everywhere in the panel, because dimmed text and icons can have too
-            // little contrast on glass over a mid-grey backdrop.
-            mark = .symbol(
-                "dock.arrow.down.rectangle", size: Metrics.minimisedSize, color: .labelColor)
-            label = String(format: L10n.text("%@, minimised"), item.title)
-        } else if item.isCurrent {
-            mark = .symbol("circle.fill", size: Metrics.currentSize, color: .controlAccentColor)
-            weight = .semibold
-            label = String(format: L10n.text("%@, current window"), item.title)
-        } else {
-            mark = nil
-            label = item.title
-        }
-        title = .label(item.title, size: Metrics.titleSize, weight: weight)
+        mark = item.mark(minimisedSize: Metrics.minimisedSize, currentSize: Metrics.currentSize)
+        title = .label(
+            item.title, size: Metrics.titleSize, weight: item.isCurrent ? .semibold : .regular)
         super.init(frame: .zero)
 
         // Titles differ at both ends (document first, app or project last), so the middle is cut.
@@ -269,7 +275,7 @@ private final class RowView: NSView {
 
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(label)
+        setAccessibilityLabel(item.spokenTitle)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }

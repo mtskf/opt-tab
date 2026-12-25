@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var controller: SwitchController?
     private lazy var guide = PermissionGuide(
         openSettings: SystemAccess.openSettings,
+        quit: { NSApp.terminate(nil) },
         onChange: { [weak self] in self?.updateIcon() })
     /// The last active app other than this one.
     private var lastApp: NSRunningApplication?
@@ -35,16 +36,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
         updateIcon()
 
-        if !AXIsProcessTrusted() {
-            log.info("No access to any app yet")
-            guide.show(for: targetApp, takingFocus: true)
-        }
+        showGuideWithoutAccess()
     }
 
-    /// Opening the app again, from Finder or Spotlight, leads back to the guide.
+    /// Opening the app again, from Finder or Spotlight, is like starting it.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        guide.show(for: targetApp, takingFocus: true)
+        showGuideWithoutAccess()
         return false
+    }
+
+    private func showGuideWithoutAccess() {
+        guard GuideEntry.opensByItself(hasAnyAccess: AXIsProcessTrusted()) else { return }
+        log.info("No access to any app yet")
+        showGuide()
     }
 
     @objc private func appActivated(_ notification: Notification) {
@@ -68,12 +72,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Launch at Login", #selector(toggleLogin),
                           on: SMAppService.mainApp.status == .enabled))
         menu.addItem(.separator())
-        if SystemAccess.isPerApp {
-            menu.addItem(item("OptTab Guide…", #selector(showGuide)))
-        } else {
-            menu.addItem(item(
-                AXIsProcessTrusted() ? "Accessibility: Allowed" : "Accessibility: Not Allowed…",
-                #selector(showGuide)))
+        for title in GuideEntry.menuTitles(
+            isPerApp: SystemAccess.isPerApp, hasAnyAccess: AXIsProcessTrusted()
+        ) {
+            menu.addItem(item(title, #selector(showGuide)))
         }
         menu.addItem(.separator())
         menu.addItem(item("Quit OptTab", #selector(quit)))

@@ -35,31 +35,38 @@ and is not part of the app. It also has:
     swift run LiveTest --strings build/OptTab.app     # check the languages and icon in a built app
 
 Rendering also checks that the panel follows a light or dark mode change and looks different in the
-two modes, and that VoiceOver gets its texts in both languages. It fails if an image cannot be
-drawn. Glass is drawn as a flat fill in these images, so they do not show how translucent the panel is
-on screen.
+two modes, that VoiceOver gets the panel's texts in both languages, that no text of the guide is cut
+off or covered, and that its text and main button stay in place from slide to slide. It fails if an
+image cannot be drawn. Glass is drawn as a flat fill in these images, so they do not show how
+translucent the panel is on screen.
 
 The linker may warn about missing search paths under `/Library/Developer/CommandLineTools/Developer`.
 This package does not set those paths.
 
 ## Permission
 
-Move `build/OptTab.app` to `/Applications` and open it. A short guide opens.
+Move `build/OptTab.app` to `/Applications` and open it. A short guide opens: two slides about using
+OptTab and one about the permission. It has no title bar; drag it anywhere to move it. It stays above
+other windows until you choose Open System Settings, so that it does not cover the settings. OptTab
+does nothing without the permission, so until then the guide has Quit OptTab instead of a Close button.
 
 ### macOS 27.3 and later
 
-The permission is in Privacy & Security > System & App Protection Override. The guide leads there:
+The permission is in Privacy & Security > System & App Protection Override. The last slide leads there:
 
-1. Choose Open System Settings in the guide.
+1. Choose Open System Settings on the slide.
 2. Press + and choose OptTab: under Recently Requested, or with Choose App… from Applications.
 3. Choose Override System Protections to allow all apps, or Choose Apps to allow only some. The
    second gives OptTab less access. Then confirm the warnings. They are expected, because this
    permission is powerful.
 
-The guide notices the change within about a second. If you allowed only some apps, pressing ⌥⇥ in
-another app opens the guide, which names the app to add.
+The guide notices the change within about a second, says that OptTab is ready, and closes by itself
+about 2 seconds later. If you allowed only some apps and not the one in front when the guide opened,
+the guide names that app instead; add it, or choose Close. Pressing ⌥⇥ in another app that is not
+allowed also opens the guide with its name.
 
-- An app without a bundle identifier cannot be added on its own. It needs access to all apps.
+- An app without a bundle identifier cannot be added on its own. It needs access to all apps, and the
+  guide says so.
 - An app can refuse OptTab even though macOS reports access (`AXUIElement.h` calls the report
   advisory). The guide then says that the app refused, until OptTab can read that app's windows
   again: press ⌥⇥ in the app to retry. Removing the access also ends it, if the guide is open for that
@@ -76,13 +83,15 @@ Recently Requested, for a short while according to third-party reports.
 
 ### Before macOS 27.3
 
-The permission covers all apps. Choose Open System Settings in the guide and turn on OptTab under
-Privacy & Security > Accessibility. The guide notices this within about a second.
+The permission covers all apps. Choose Open System Settings on the last slide and turn on OptTab under
+Privacy & Security > Accessibility. The guide notices this in the same way.
 
-### If the guide is closed
+### Opening the guide again
 
-Open OptTab again from Finder or Spotlight, or choose the guide in the menu. Pressing ⌥⇥ in an app
-without access also opens it.
+Choose OptTab Guide… in the menu. If the app in front is allowed, this shows only the two slides about
+using OptTab; if only others are, it names the app. Closing the guide then leaves OptTab running.
+Pressing ⌥⇥ in an app without access also opens the guide. Opening OptTab, or opening it again from
+Finder or Spotlight, shows the guide only while OptTab has no access to any app.
 
 ### Rebuilding
 
@@ -156,18 +165,29 @@ tested yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
 7. Quit the app, or close a window, while the panel is open: the panel goes away or the switch does
    nothing.
 8. Switch between light and dark mode while OptTab runs: the panel follows.
-9. Open OptTab without any access: the guide appears and stays above System Settings. Follow its
-   steps: OptTab can be added, and the guide changes to ready. Allow only some apps, then press ⌥⇥
-   in another one: the guide names that app, and changes when you add it. Remove the access: ⌥⇥
-   opens the guide again.
-   Close the guide, then open OptTab again from Finder: the guide returns.
-   Click the guide, then switch with ⌥⇥: typing goes to the chosen window, not to the guide.
-10. Turn on Reduce Motion, Reduce Transparency and Increase Contrast in turn, and check the panel.
-11. Use the guide with the keyboard only, and with VoiceOver.
+9. Open OptTab without any access: the guide appears at the side of the screen, above other windows, and
+   System Settings does not open by itself. Go through the slides and back. Drag the guide by its
+   background. Hold ⌥ and press ⇥: OptTab stays in the background. Choose Open System Settings: the
+   settings can now cover the guide. Follow the steps: OptTab can be added, the guide returns to the
+   top, says that OptTab is ready, and closes after about 2 seconds.
+   Check that the drawn steps match the real settings, and whether the button that allows OptTab
+   stays disabled until everything is set to OK.
+   Allow only some apps, then press ⌥⇥ in another one: the guide names that app, and Close leaves
+   OptTab running. Open it again and add the app: the guide says ready and closes.
+   Remove the access: ⌥⇥ opens the guide again. Quit OptTab on each slide quits without a question.
+   With access, open OptTab again from Finder: no guide appears. Choose OptTab Guide… in the menu: two
+   slides, which stay open until you close them, with a button or Esc.
+   Click the guide, then switch with ⌥⇥: the panel is above the guide, and typing goes to the chosen
+   window, not to the guide.
+10. Turn on Reduce Motion, Reduce Transparency and Increase Contrast in turn, and check the panel and
+    the guide.
+11. Use every page of the guide with the keyboard only (⇥, Space, Return, Esc), with Keyboard
+    Navigation off in System Settings, and with VoiceOver: it reads each new page, and that OptTab is
+    ready.
 12. Turn on Launch at Login, then log out and in.
-13. With two or more Finder windows open, open OptTab again from Finder, then close the guide. Press
-    ⌥⇥, then type: the text goes to the chosen Finder window. If OptTab was still in front, the first
-    press only brings Finder back, and the second one switches. Repeat with ⌥⇧⇥.
+13. With access and two or more Finder windows open, open OptTab again from Finder. Press ⌥⇥, then
+    type: the text goes to the chosen Finder window. If OptTab was still in front, the first press only
+    brings Finder back, and the second one switches. Repeat with ⌥⇧⇥.
 14. Open three windows in an app and minimise one. In that app, hold ⌥ and press ⇥, keep ⌥ down until
     the panel shows, then press Esc: all three windows are listed. Turn off Include Minimised Windows
     in the menu and do the same: only the other two are listed. Quit OptTab and open it again: the

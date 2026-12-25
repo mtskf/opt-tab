@@ -2,10 +2,12 @@ import Darwin
 
 /// What the guide has to explain.
 public enum GuideState: Equatable {
-    /// No access at all, or an app that cannot be added on its own.
+    /// No access at all.
     case needsPermission
     /// Other apps are allowed, but not the one with this name.
     case needsApp(String)
+    /// Other apps are allowed, but the one with this name cannot be added on its own.
+    case needsAllApps(String)
     /// macOS reports access, but the app with this name refused a request.
     case refused(String)
     case ready
@@ -28,7 +30,8 @@ public enum GuideState: Equatable {
     public static func current(hasAnyAccess: Bool, app: App?) -> GuideState {
         if let app {
             if app.isAllowed { return app.hasRefused ? .refused(app.name) : .ready }
-            return hasAnyAccess && app.hasBundleID ? .needsApp(app.name) : .needsPermission
+            guard hasAnyAccess else { return .needsPermission }
+            return app.hasBundleID ? .needsApp(app.name) : .needsAllApps(app.name)
         }
         return hasAnyAccess ? .ready : .needsPermission
     }

@@ -23,6 +23,8 @@ struct GuideStateTests {
     /// macOS lists only apps with a bundle identifier, so this one needs access to all apps.
     @Test func appWithoutBundleIdentifierNeedsTheFullPermission() {
         #expect(GuideState.current(hasAnyAccess: true, app: app(isAllowed: false, hasBundleID: false))
+            == .needsAllApps("Finder"))
+        #expect(GuideState.current(hasAnyAccess: false, app: app(isAllowed: false, hasBundleID: false))
             == .needsPermission)
     }
 

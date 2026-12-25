@@ -12,11 +12,15 @@ public enum Glyph {
         return image
     }
 
-    /// The app icon on the standard macOS grid: an 824 pt body in a 1024 pt image.
+    /// The standard macOS grid: an 824 pt body in a 1024 pt image.
+    static let appIconGrid: CGFloat = 1024
+    static let appIconBody: CGFloat = 824
+
     public static func appIcon(side: CGFloat) -> NSImage {
         NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
-            let unit = side / 1024
-            let body = rect.insetBy(dx: 100 * unit, dy: 100 * unit)
+            let unit = side / appIconGrid
+            let margin = (appIconGrid - appIconBody) / 2 * unit
+            let body = rect.insetBy(dx: margin, dy: margin)
             NSColor(white: 0.11, alpha: 1).setFill()
             NSBezierPath(roundedRect: body, xRadius: 185 * unit, yRadius: 185 * unit).fill()
             draw(in: body.insetBy(dx: 170 * unit, dy: 170 * unit), color: NSColor(white: 0.96, alpha: 1))

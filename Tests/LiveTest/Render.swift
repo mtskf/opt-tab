@@ -84,28 +84,51 @@ import OptTabCore
         check("light and dark panels differ", changed >= 0.97, "changed share \(changed)")
     }
 
-    for (language, modes) in [("ja", modes), ("en", [modes[0]])] {
+    /// A guide that has moved forward `steps` times, and then maybe got access.
+    func guide(_ state: GuideState, steps: Int = 0, granted: Bool = false) -> GuideFlow {
+        var flow = GuideFlow(opening: state)
+        for _ in 0..<steps { flow.goForward() }
+        if granted { flow.update(.ready, now: 0) }
+        return flow
+    }
+    let guides: [(name: String, flow: GuideFlow)] = [
+        ("not-allowed-1", guide(.needsPermission)),
+        ("not-allowed-2", guide(.needsPermission, steps: 1)),
+        ("not-allowed-3", guide(.needsPermission, steps: 2)),
+        ("just-allowed", guide(.needsPermission, granted: true)),
+        ("allowed-1", guide(.ready)), ("allowed-2", guide(.ready, steps: 1)),
+        ("app-missing", guide(.needsApp("Finder"))),
+        ("all-apps-needed", guide(.needsAllApps("Finder"))), ("refused", guide(.refused("Finder"))),
+    ]
+    for language in ["ja", "en"] {
         useLanguage(language)
         for (name, mode) in modes {
             setMode(mode)
-            let states: [(String, GuideState)] = [
-                ("not-granted", .needsPermission), ("app-missing", .needsApp("Finder")),
-                ("refused", .refused("Finder")), ("granted", .ready),
-            ]
-            for (state, guideState) in states {
-                // Before macOS 27.3, access is never limited to some apps.
+            var slidePositions: Set<[CGFloat]> = []
+            for (page, flow) in guides {
+                // Only this page depends on the version of macOS.
                 for (version, perApp) in [("", true), ("-before-27.3", false)]
-                where perApp || state != "app-missing" {
-                    let view = PermissionGuide.view(
-                        state: guideState, isPerApp: perApp, openSettings: {}, done: {})
+                where perApp || flow.page == .permission {
+                    let view = PermissionGuide.view(flow: flow, isPerApp: perApp)
                     let window = NSWindow(
-                        contentRect: NSRect(origin: .zero, size: view.fittingSize),
-                        styleMask: .borderless, backing: .buffered, defer: true)
+                        contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
                     window.isReleasedWhenClosed = false
                     window.contentView = view
-                    save("guide-\(language)-\(state)-\(name)\(version)", png(of: view))
+                    let file = "guide-\(language)-\(page)-\(name)\(version)"
+                    save(file, png(of: view))
+                    let problems = layoutProblems(in: view)
+                    check("\(file) fits", problems.isEmpty, problems.joined(separator: "; "))
+                    if !flow.slides.isEmpty {
+                        if let positions = fixedPositions(in: view) {
+                            slidePositions.insert(positions)
+                        } else {
+                            check("\(file) has a headline, a message and a button", false)
+                        }
+                    }
                 }
             }
+            check("text and button stay in place on the slides in \(language)",
+                  slidePositions.count == 1, "\(slidePositions)")
         }
     }
 
@@ -113,6 +136,56 @@ import OptTabCore
     save("app-icon", png(of: NSImageView(image: Glyph.appIcon(side: 256)), size: 256))
     save("menu-bar-icon-8x", png(of: magnified(Glyph.menuBarImage()), size: 144))
     exit(failures == 0 ? 0 : 1)
+}
+
+/// The visible texts and buttons, with their frames in `view`.
+@MainActor private func textViews(in view: NSView) -> [(view: NSControl, frame: NSRect)] {
+    func find(_ parent: NSView) -> [NSControl] {
+        parent.subviews.filter { !$0.isHidden }.flatMap { child -> [NSControl] in
+            if child is NSTextField || child is NSButton { return [child as! NSControl] }
+            return find(child)
+        }
+    }
+    return find(view).map { ($0, $0.convert($0.bounds, to: view)) }
+}
+
+/// Texts that are cut off, leave the card or cover each other.
+@MainActor private func layoutProblems(in view: NSView) -> [String] {
+    view.layoutSubtreeIfNeeded()
+    let texts = textViews(in: view)
+    func name(_ control: NSControl) -> String {
+        (control as? NSButton)?.title ?? String(control.stringValue.prefix(30))
+    }
+    var problems: [String] = []
+    for (index, text) in texts.enumerated() {
+        // Measured from the text itself, because a label that cuts its text off reports that it fits.
+        let string = (text.view as? NSButton)?.attributedTitle ?? text.view.attributedStringValue
+        let needed = string.boundingRect(
+            with: NSSize(width: text.frame.width, height: .greatestFiniteMagnitude),
+            options: .usesLineFragmentOrigin)
+        if needed.width > text.frame.width + 1 || needed.height > text.frame.height + 2 {
+            problems.append("cut off: \(name(text.view))")
+        }
+        if !view.bounds.insetBy(dx: 16, dy: 8).contains(text.frame) {
+            problems.append("outside: \(name(text.view))")
+        }
+        for other in texts[(index + 1)...]
+        where text.frame.insetBy(dx: 1, dy: 1).intersects(other.frame.insetBy(dx: 1, dy: 1)) {
+            problems.append("\(name(text.view)) covers \(name(other.view))")
+        }
+    }
+    return problems
+}
+
+/// The middle of the headline and the main button, and the top of the message, which can have more
+/// lines on one slide than on another. Nil if a part is missing.
+@MainActor private func fixedPositions(in view: NSView) -> [CGFloat]? {
+    let texts = textViews(in: view)
+    let frames = PermissionGuide.fixedParts.compactMap { part in
+        texts.first { $0.view.identifier == part }?.frame
+    }
+    guard frames.count == 3 else { return nil }
+    return [frames[0].midY, frames[1].maxY, frames[2].midY].map { $0.rounded() }
 }
 
 @MainActor private func accessibilityLabels(in view: NSView?) -> [String] {
