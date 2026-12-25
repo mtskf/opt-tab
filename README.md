@@ -167,6 +167,11 @@ tested yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
     goes to the chosen window. Repeat with Previous Window Now. Do both from each of these starts:
     - OptTab is in front: open it again from Finder, then close the guide.
     - The app is in front, but the guide has the keyboard: open the guide from the menu, then click it.
+14. Open three windows in an app and minimise one. In that app, hold ⌥ and press ⇥, keep ⌥ down until
+    the panel shows, then press Esc: all three windows are listed. Turn off Include Minimised Windows
+    in the menu and do the same: only the other two are listed. Quit OptTab and open it again: the
+    menu item is still unchecked, and the app's panel still lists two. Turn the setting on again: all
+    three are listed.
 
 If the keys do nothing, try Next Window Now in the menu. If that works, the fault is in the hotkey;
 if not, it is in the Accessibility calls.
