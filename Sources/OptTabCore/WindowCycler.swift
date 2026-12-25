@@ -33,15 +33,24 @@ public enum WindowCycler {
             return nil
         }
         let all = elements
-            .filter { attribute($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole }
             .map { AppWindow(element: $0, isMinimised: isMinimised($0)) }
+            .filter(isSwitchable)
 
         // The focused window can be a dialog that is not in the list; then use the main window.
         let focusedElement = attribute(app, kAXFocusedWindowAttribute)
         let focused = all.first { focusedElement != nil && CFEqual($0.element, focusedElement) }
             ?? all.first { attribute($0.element, kAXMainAttribute) as? Bool == true }
-        log.info("pid \(pid): \(elements.count) windows, \(all.count) standard, \(all.filter(\.isMinimised).count) minimised")
+        log.info("pid \(pid): \(elements.count) windows, \(all.count) listed, \(all.filter(\.isMinimised).count) minimised")
         return (all, focused)
+    }
+
+    /// AppKit windows report AXDialog instead of AXStandardWindow while they are minimised
+    /// (seen on macOS 27.3). Without the exception they would be missing from the list. The cost
+    /// is that a real dialog is listed too while it is minimised.
+    private static func isSwitchable(_ window: AppWindow) -> Bool {
+        let subrole = attribute(window.element, kAXSubroleAttribute) as? String
+        return subrole == kAXStandardWindowSubrole
+            || (window.isMinimised && subrole == kAXDialogSubrole)
     }
 
     public static func title(of window: AppWindow) -> String {

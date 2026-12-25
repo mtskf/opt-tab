@@ -62,8 +62,8 @@ enum Design {
         NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
     }
 
-    /// Secondary text is the label colour, dimmed on the view. The system secondary colour is
-    /// about 4:1 on white, below the 4.5:1 that small text needs.
+    /// For secondary text on an opaque background: the label colour, dimmed on the view. The
+    /// system secondary colour is about 4:1 on white, below the 4.5:1 that small text needs.
     static var secondaryAlpha: CGFloat { increasesContrast ? 1 : 0.72 }
 }
 

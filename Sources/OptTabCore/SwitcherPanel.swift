@@ -205,7 +205,10 @@ private final class TileView: NSView {
 
     var isSelected = false {
         didSet {
-            title.alphaValue = isSelected ? 1 : Design.secondaryAlpha
+            // Full label colour in both states, because dimmed text can fall below 4.5:1 on
+            // glass over a mid-grey backdrop. Weight marks the selection instead.
+            title.font = .systemFont(
+                ofSize: Metrics.tileTitleSize, weight: isSelected ? .semibold : .regular)
             setAccessibilitySelected(isSelected)
         }
     }
