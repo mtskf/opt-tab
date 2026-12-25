@@ -8,12 +8,14 @@ struct SwitchStateTests {
     /// Starts at time 0 for pid 1 with a 0.15 s show delay.
     private func started(
         _ windows: [String], focused: String?, _ direction: Direction = .next,
-        minimised: Set<String> = [], include: Bool = true
+        minimised: Set<String> = [], fullScreen: Set<String> = [], otherSpace: Set<String> = [],
+        include: Bool = true
     ) -> State {
         var state = State(showDelay: 0.15)
         let began = state.begin(
             pid: 1, windows: windows, focused: focused, direction: direction,
-            includeMinimised: include, now: 0, isMinimised: minimised.contains)
+            includeMinimised: include, now: 0, isMinimised: minimised.contains,
+            isFullScreen: fullScreen.contains, isOnOtherSpace: otherSpace.contains)
         #expect(began == state.isActive)
         return state
     }
@@ -114,6 +116,40 @@ struct SwitchStateTests {
 
     @Test func theOnlyOtherWindowIsSelectedEvenWhenMinimised() {
         #expect(selected(started(["m", "a"], focused: "a", minimised: ["m"])) == "m")
+    }
+
+    // MARK: Full screen and other Spaces
+
+    /// The current window, the others on this Space, full screen and other Spaces, then the minimised ones.
+    @Test func fullScreenAndOtherSpacesComeBetweenTheOpenAndTheMinimisedWindows() {
+        let mixed = ["f", "m", "o", "a", "b"]
+        func order(_ focused: String?) -> [String] {
+            started(mixed, focused: focused, minimised: ["m"], fullScreen: ["f"], otherSpace: ["o"]).windows
+        }
+        #expect(order("a") == ["a", "b", "f", "o", "m"])
+        #expect(order(nil) == ["a", "b", "f", "o", "m"])
+        #expect(order("f") == ["f", "a", "b", "o", "m"])
+    }
+
+    /// A minimised window is in the Dock, wherever it was before.
+    @Test func aMinimisedWindowOfAnotherSpaceCountsOnlyAsMinimised() {
+        let windows = ["m", "o", "a"]
+        #expect(started(windows, focused: "a", minimised: ["m"], otherSpace: ["m", "o"]).windows == ["a", "o", "m"])
+        #expect(started(windows, focused: "a", minimised: ["m"], otherSpace: ["m", "o"], include: false).windows
+            == ["a", "o"])
+    }
+
+    @Test func aQuickTapGoesBetweenAWindowAndAFullScreenOne() {
+        #expect(selected(started(["a", "f"], focused: "a", fullScreen: ["f"], otherSpace: ["f"])) == "f")
+        #expect(selected(started(["f", "a"], focused: "f", fullScreen: ["f"], otherSpace: ["a"])) == "a")
+    }
+
+    /// The user cannot see it, so unlike the only window of this Space, there is something to switch to.
+    @Test func aQuickTapGoesToTheOnlyWindowWhenItIsOnAnotherSpace() {
+        var state = started(["o"], focused: nil, otherSpace: ["o"])
+        #expect(state.tick(now: 0.05, optionDown: false, frontmostPID: 1) == .commit("o"))
+        var current = started(["f"], focused: "f", fullScreen: ["f"])
+        #expect(current.tick(now: 0.05, optionDown: false, frontmostPID: 1) == .cancel)
     }
 
     // MARK: One window

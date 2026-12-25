@@ -7,12 +7,14 @@ public final class SwitcherPanel: NSPanel {
     public struct Window {
         let title: String
         let isMinimised: Bool
+        let isFullScreen: Bool
         /// The window the user is on, whatever is selected.
         let isCurrent: Bool
 
-        public init(title: String, isMinimised: Bool, isCurrent: Bool) {
+        public init(title: String, isMinimised: Bool, isFullScreen: Bool = false, isCurrent: Bool) {
             self.title = title.isEmpty ? L10n.text("Untitled window") : title
             self.isMinimised = isMinimised
+            self.isFullScreen = isFullScreen
             self.isCurrent = isCurrent
         }
 
@@ -20,8 +22,8 @@ public final class SwitcherPanel: NSPanel {
         var spokenTitle: String {
             // A minimised window is never the current one.
             if isMinimised { return String(format: L10n.text("%@, minimised"), title) }
-            if isCurrent { return String(format: L10n.text("%@, current window"), title) }
-            return title
+            let spoken = isCurrent ? String(format: L10n.text("%@, current window"), title) : title
+            return isFullScreen ? String(format: L10n.text("%@, full screen"), spoken) : spoken
         }
 
         /// The icon at the right edge of the row.
@@ -36,16 +38,22 @@ public final class SwitcherPanel: NSPanel {
                 return .symbol(
                     "circle.fill", size: Design.Icon.currentSize, color: .controlAccentColor)
             }
+            if isFullScreen {
+                return .symbol(
+                    "arrow.up.left.and.arrow.down.right", size: Design.Icon.fullScreenSize,
+                    color: .labelColor)
+            }
             return nil
         }
 
         /// The rows of a switch, in its order.
         public static func list<Item>(
-            of state: SwitchState<Item>, titles: [String], isMinimised: (Item) -> Bool
+            of state: SwitchState<Item>, titles: [String], isMinimised: (Item) -> Bool,
+            isFullScreen: (Item) -> Bool
         ) -> [Window] {
             zip(state.windows, titles).enumerated().map { index, window in
                 Window(title: window.1, isMinimised: isMinimised(window.0),
-                       isCurrent: state.hasCurrent && index == 0)
+                       isFullScreen: isFullScreen(window.0), isCurrent: state.hasCurrent && index == 0)
             }
         }
     }
@@ -332,8 +340,8 @@ private final class GearView: PressableView {
     required init?(coder: NSCoder) { fatalError("not used") }
 }
 
-/// One window: its title and, when it is the current one or minimised, an icon that says so. The
-/// title of the current one is also bold.
+/// One window: its title and, when it is the current one, in full screen or minimised, an icon that says
+/// so. The title of the current one is also bold.
 private final class RowView: PressableView {
     private typealias Metrics = Design.Panel
     private let title: NSTextField

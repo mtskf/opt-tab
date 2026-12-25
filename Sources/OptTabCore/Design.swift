@@ -4,10 +4,11 @@ import AppKit
 enum Design {
     /// The icons at the right edge of the panel, and of its sample in the guide.
     enum Icon {
-        // Point sizes, chosen for the width that is drawn: 16 pt for the gear and the Dock, 12 pt for
-        // the dot. How a point size relates to that width differs by symbol.
+        // Point sizes, chosen for the width that is drawn: 16 pt for the gear and the Dock, 14 pt for
+        // full screen, 12 pt for the dot. How a point size relates to that width differs by symbol.
         static let settingsSize: CGFloat = 15.75
         static let minimisedSize: CGFloat = 14.25
+        static let fullScreenSize: CGFloat = 15
         static let currentSize: CGFloat = 12.5
         /// All icons are centred in a column of this width.
         static let columnWidth: CGFloat = 20

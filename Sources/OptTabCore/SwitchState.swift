@@ -23,7 +23,7 @@ public struct SwitchState<Window: Equatable> {
     private var pid: pid_t = 0
     private var startedAt: TimeInterval = 0
     private var isShown = false
-    /// One window that is already open, so that there is nothing to switch to.
+    /// One window that is already in sight, so that there is nothing to switch to.
     private var isSingleOpenWindow = false
     /// Where the pointer was last seen, in the coordinates that the panel reports.
     private var pointer = CGPoint.zero
@@ -40,20 +40,25 @@ public struct SwitchState<Window: Equatable> {
     }
 
     /// Starts a switch. Returns false, and stays inactive, when there is no window to show.
-    /// The order is the current window, the other open ones, then the minimised ones, each group as in `live`.
+    /// The order is the current window, the other open ones on this Space, those in full screen or on another
+    /// Space, then the minimised ones, each group as in `live`.
     /// `behind` is the main window while the user is on something that is not in the list, such as a
     /// dialog. It counts as the current one, so that the switch goes past it, unless it is the only one:
     /// then it is where the user can go.
     public mutating func begin(
         pid: pid_t, windows live: [Window], focused: Window?, behind: Window? = nil,
-        direction: Direction, includeMinimised: Bool, now: TimeInterval, isMinimised: (Window) -> Bool
+        direction: Direction, includeMinimised: Bool, now: TimeInterval, isMinimised: (Window) -> Bool,
+        isFullScreen: (Window) -> Bool = { _ in false }, isOnOtherSpace: (Window) -> Bool = { _ in false }
     ) -> Bool {
         cancel()
         // Minimised windows go last, so that a quick tap does not restore one while another window is open.
-        var candidates = live.filter { !isMinimised($0) }
+        let open = live.filter { !isMinimised($0) }
+        func isAway(_ window: Window) -> Bool { isFullScreen(window) || isOnOtherSpace(window) }
+        var candidates = open.filter { !isAway($0) } + open.filter(isAway)
         if includeMinimised { candidates += live.filter(isMinimised) }
         guard !candidates.isEmpty else { return false }
         isSingleOpenWindow = candidates.count == 1 && !isMinimised(candidates[0])
+            && !isOnOtherSpace(candidates[0])
 
         // A minimised window is not the one the user is on, even if the app reports it.
         let current = focused ?? (candidates.count > 1 ? behind : nil)

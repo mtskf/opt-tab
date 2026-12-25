@@ -88,6 +88,33 @@ struct SwitcherPanelTests {
         #expect(rows.map { $0.accessibilityLabel() } == ["Plan", "Budget, minimised"])
     }
 
+    private func prepareFullScreen(isCurrent: Bool) {
+        panel.prepare(
+            windows: [
+                .init(title: "Plan", isMinimised: false, isFullScreen: true, isCurrent: isCurrent),
+                .init(title: "Budget", isMinimised: true, isFullScreen: false, isCurrent: false),
+            ],
+            appName: "Editor", icon: nil, selected: 0, on: screen)
+    }
+
+    @Test func aFullScreenWindowIsMarkedWithAnIconAndForVoiceOver() throws {
+        prepareFullScreen(isCurrent: false)
+        #expect(marks.map { $0?.contentTintColor } == [.labelColor, .labelColor])
+        #expect(rows.map { $0.accessibilityLabel() } == ["Plan, full screen", "Budget, minimised"])
+        let arrows = try #require(marks[0]), dock = try #require(marks[1])
+        #expect(edges(of: arrows) == edges(of: dock))
+        let drawn = try [arrows, dock].map { try #require(drawnEdges(of: $0)) }
+        #expect(abs(drawn[0].right - drawn[0].left - 14) <= 0.5)
+        #expect(abs(drawn[0].left + drawn[0].right - drawn[1].left - drawn[1].right) / 2 <= 0.75)
+    }
+
+    /// One icon fits, and the dot matters more. VoiceOver can say both.
+    @Test func theCurrentFullScreenWindowKeepsTheDot() {
+        prepareFullScreen(isCurrent: true)
+        #expect(marks[0]?.contentTintColor == .controlAccentColor)
+        #expect(rows[0].accessibilityLabel() == "Plan, current window, full screen")
+    }
+
     @Test func onlyTheCurrentWindowHasADotAndItStaysWhenTheSelectionMoves() {
         prepare(numbered(3), hasCurrent: true, selected: 1)
         for selected in [1, 2, 0] {
@@ -120,21 +147,22 @@ struct SwitcherPanelTests {
     }
 
     @Test(arguments: [
-        ("b", ["b, current window", "a", "c, minimised"]), (nil, ["a", "b", "c, minimised"]),
+        ("b", ["b, current window", "a", "d, full screen", "c, minimised"]),
+        (nil, ["a", "b", "d, full screen", "c, minimised"]),
     ] as [(String?, [String])])
     func theRowsOfASwitchMarkTheWindowItStartedFrom(focused: String?, labels: [String]) {
         var state = SwitchState<String>()
         let began = state.begin(
-            pid: 1, windows: ["a", "b", "c"], focused: focused, direction: .next,
-            includeMinimised: true, now: 0, isMinimised: { $0 == "c" })
+            pid: 1, windows: ["a", "b", "c", "d"], focused: focused, direction: .next,
+            includeMinimised: true, now: 0, isMinimised: { $0 == "c" }, isFullScreen: { $0 == "d" })
         #expect(began)
         panel.prepare(
             windows: SwitcherPanel.Window.list(
-                of: state, titles: state.windows, isMinimised: { $0 == "c" }),
+                of: state, titles: state.windows, isMinimised: { $0 == "c" }, isFullScreen: { $0 == "d" }),
             appName: "Editor", icon: nil, selected: state.selectedIndex, on: screen)
         #expect(rows.map { $0.accessibilityLabel() } == labels)
         #expect(marks.map { $0?.contentTintColor }
-            == [focused == nil ? nil : .controlAccentColor, nil, .labelColor])
+            == [focused == nil ? nil : .controlAccentColor, nil, .labelColor, .labelColor])
     }
 
     @Test func marksShareACentreAndOnlyTheirRowsShortenTheTitle() throws {

@@ -44,3 +44,46 @@ private final class FixtureWindow: NSWindow {
     }
     app.run()
 }
+
+/// An ordinary app in front, with a Window menu: W1 and W3 in windows, W2 in full screen. End of input quits.
+@MainActor func runFullScreenFixture() {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    let bar = NSMenu()
+    for title in ["Fixture", "Window"] {
+        let item = bar.addItem(withTitle: title, action: nil, keyEquivalent: "")
+        item.submenu = NSMenu(title: title)
+    }
+    app.mainMenu = bar
+    app.windowsMenu = bar.items[1].submenu
+    let windows: [NSWindow] = (1...3).map { number in
+        let window = NSWindow(
+            contentRect: NSRect(x: 200 + 60 * number, y: 300, width: 480, height: 240),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.title = "W\(number)"
+        window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        window.collectionBehavior = .fullScreenPrimary
+        window.makeKeyAndOrderFront(nil)
+        return window
+    }
+    // Only once the app is in front, because becoming active can give the focus to another window. A user also
+    // enters full screen from the window they are on.
+    NotificationCenter.default.addObserver(
+        forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+    ) { _ in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            MainActor.assumeIsolated {
+                guard !windows[1].styleMask.contains(.fullScreen) else { return }
+                windows[1].makeKeyAndOrderFront(nil)
+                windows[1].toggleFullScreen(nil)
+            }
+        }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { app.activate(ignoringOtherApps: true) }
+    Thread.detachNewThread {
+        while readLine() != nil {}
+        exit(0)
+    }
+    app.run()
+}

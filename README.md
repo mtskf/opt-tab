@@ -1,7 +1,7 @@
 # OptTab
 
 A small macOS menu bar app that switches between the windows of the current app, including
-windows minimised to the Dock. The keys work like Cmd+Tab, but the panel is a list of window titles
+full screen windows, windows on other Spaces and windows minimised to the Dock. The keys work like Cmd+Tab, but the panel is a list of window titles
 under the app's name. It follows the system light or dark mode. The text is in English or Japanese,
 following the system language, with English for any other language.
 
@@ -15,11 +15,13 @@ following the system language, with English for any other language.
 | Esc | Cancel |
 
 A quick ⌥⇥ tap switches without showing the panel. The order is fixed when the switch starts,
-with the current window first, then the other open windows, then the minimised ones. Each group keeps
-the order that macOS gives. So a quick tap restores a minimised window only if no other window is open.
+with the current window first, then the other windows on this Space, then those in full screen or on
+another Space, then the minimised ones. Each group keeps the order that macOS gives. So a quick tap leaves
+the Space only if it has no other window, and restores a minimised window only if no other window is open.
 
 In the panel, a bold title and a dot in the accent colour mark the current window and stay there while
-the selection moves. A Dock icon marks minimised windows. A title that is too long for its row is
+the selection moves. Two arrows mark full screen windows, except the current one, which keeps the dot, and
+a Dock icon marks minimised windows. A title that is too long for its row is
 shortened in the middle. A long list scrolls to keep the selection in view.
 
 The pointer selects a row only after it has moved a few points, so the row that happens to be under it
@@ -29,7 +31,7 @@ another. Moving it off the rows keeps the selection.
 
 With one window, the panel shows that window. Releasing ⌥, or a click, then changes nothing if you are
 already on it, and a quick tap does nothing. If you are in a dialog of the app that is not listed, they
-bring the window forward. If the only window is minimised, a quick tap restores it too.
+bring the window forward. If the only window is minimised or on another Space, a quick tap goes to it too.
 
 If OptTab itself is in front, for example just after you opened it, the first ⌥⇥ only brings back the app
 you came from, without the panel. This is the same with one window and with a quick tap.
@@ -61,8 +63,11 @@ older SDK fails to compile. The built app still targets macOS 14 or later.
 `LiveTest` needs the Accessibility permission for the terminal it runs in. It is a developer tool
 and is not part of the app. It also has:
 
+    swift run LiveTest --full-screen                  # switch to and from a full screen test window
     swift run LiveTest --render <folder> Resources    # draw the panel and guide with made-up titles
     swift run LiveTest --strings build/OptTab.app     # check the languages and icon in a built app
+
+The full screen test takes over the screen for about 20 seconds.
 
 Rendering also checks that the panel follows a light or dark mode change and looks different in the
 two modes, that VoiceOver gets the panel's texts in both languages, that the guide's headline, message
@@ -144,13 +149,29 @@ self-signed certificate should avoid this (not tested here):
 
 ## Limits
 
-- Windows on other Spaces, including full screen ones, may be missing: the Accessibility API
-  generally lists only windows on the current Space.
-- Each switch reads the windows of the front app only. Dialogs and utility panels are left
+- macOS lists only an app's windows on the current Space. OptTab finds the others in two ways: it remembers
+  the windows that it listed since it started, and it reads the app's Window menu. So:
+  - An app without the usual Window menu shows a window of another Space only after you pressed ⌥⇥ once
+    while that window was in sight, or if it is the window you last used in that app.
+  - A window that is known only from the menu has no full screen mark until you have been on it and pressed
+    ⌥⇥ there. A dialog on another Space can be listed as if it were a window.
+  - The menu has only titles, and some apps shorten or change them there. OptTab compares the titles and
+    the menu's marks so that no window is listed twice. If several windows have the same title, or
+    titles that do not resemble those in the menu, a window of another Space can be missing, or the
+    wrong one can be chosen.
+  - A window with tabs is one row, for the tab in front. But the tabs of a window on another Space can
+    each have a row until OptTab has listed that window once.
+  - If finding the windows in the menu takes more than 0.3 seconds, OptTab stops asking and this switch goes
+    without them. An answer that is still on its way can add its own time.
+  - If a window known only from the menu closes or changes its title before the switch, choosing it does
+    nothing. Press ⌥⇥ again.
+- Each switch reads the windows of the front app only, or of the app you came from if OptTab itself is in
+  front. Dialogs and utility panels are left
   out, except a dialog that is minimised: AppKit windows report themselves as dialogs
   (`AXDialog`) while minimised (seen on macOS 27.3), so the two cannot be told apart.
 - If an app does not answer, the request gives up after 1 second and OptTab stops reading: the
-  switch does nothing, or the panel shows the remaining windows without titles. An app that answers
+  switch does nothing, or lists only the windows of this Space, or the panel shows the remaining windows
+  without titles. An app that answers
   slowly can still hold OptTab up for longer, because each request has its own limit.
 
 ## Security
@@ -159,10 +180,19 @@ self-signed certificate should avoid this (not tested here):
   and control them. macOS does not narrow it to what OptTab does. From macOS 27.3 you can limit it to
   chosen apps. Access to all apps, the only choice before 27.3, also lets an app see what is on
   screen and what you type.
-- OptTab uses it to read the front app's window list, and each window's type, title, minimised and
-  main state, and which one is focused; and to restore, make main and raise the window you choose.
-- Titles are read when the panel opens and dropped when it closes. They are not logged, stored or
-  sent. The app stores two settings: whether to include minimised windows, and whether to show the
+- OptTab uses it to read, when you press ⌥⇥, the front app's window list (if OptTab itself is in front, that
+  of the app you came from), and each window's type, title, minimised, full
+  screen and main state, which one is focused, and the titles of its tabs; and to restore, make main and
+  raise the window you choose.
+- It also reads the same app's menus, from the right, until it finds the one that lists the windows. Of each
+  menu item it reads only what kind of command it is, and the title and mark of those that stand for a
+  window. It presses such an item only if you choose a window that nothing else leads to. Just before,
+  it checks again that the item stands for a window and has the same title, and otherwise does nothing. macOS
+  has no way to check and press in one step, so a menu that changes in that instant could still get in between.
+- Titles are read when a switch starts and when the panel opens, and once more in the menu when you choose a
+  window that is known only from there. They are dropped when the panel has closed and the switch to the
+  chosen window is done. They are not logged, stored or sent. Between switches, OptTab keeps only references to
+  the windows it has listed, in memory, until they close or OptTab quits. The app stores two settings: whether to include minimised windows, and whether to show the
   menu bar icon. macOS also remembers for the app whether that icon is visible.
 - Hotkeys are registered with the system, which reports only those combinations. Esc and the four
   arrow keys are registered only during a switch, and the Option key state is read only during a
@@ -182,7 +212,8 @@ The last command should print nothing. The app is not sandboxed, and it is not n
 
 ## Manual tests
 
-Automated tests cover the selection logic, including one window and the pointer, the panel's rows,
+Automated tests cover the selection logic, including one window and the pointer, which windows of other
+Spaces are listed, with a stand-in app, the panel's rows,
 header, gear, scrolling and size, the menu item for the icon, what opening OptTab again does, and
 restoring and raising the test app's windows. They do not cover the keys, the mouse and the system
 settings below. Items 1 to 4 and the long list in 5 were checked once with test windows on macOS 27.3,
@@ -198,7 +229,13 @@ yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
 5. With more windows than fit in the list, move past both ends: the selected row stays in view.
    With one minimised window and no other, tap ⌥⇥ quickly: it is restored. Minimise it again and hold ⌥:
    the panel shows it, and releasing ⌥ restores it.
-6. Open the panel over a full screen app and on a second display.
+6. Open the panel over a full screen app and on a second display. Then, in Chrome, Finder and VS Code, put
+   one window in full screen and leave two on the desktop. Start OptTab, and press ⌥⇥ on the desktop: all
+   three are listed, none twice. The full screen one can lack its arrows. Select it with the panel: the
+   Space changes, and typing goes there. Press ⌥⇥ there, and go back to a desktop window in the same way.
+   Hold ⌥ and press ⇥ again: the full screen one now has the arrows, and VoiceOver reads it as full screen.
+   Close one of the desktop windows: a quick tap now goes to the full screen window, and another one back.
+   Repeat with a window on another desktop instead of full screen.
 7. Quit the app, or close a window, while the panel is open: the panel goes away or the switch does
    nothing.
 8. Switch between light and dark mode while OptTab runs: the panel follows.

@@ -24,7 +24,7 @@ struct WindowCyclerTests {
         var listed: [AppWindow] { windows.map { AppWindow(element: $0, isMinimised: false) } }
 
         var reader: WindowCycler.Reader {
-            .init(copy: { self.answer($0, $1) }, now: { self.time })
+            .init(copy: { self.answer($0, $1) }, now: { self.time }, press: { _ in .failure })
         }
 
         private func answer(_ element: AXUIElement, _ name: String) -> (error: AXError, value: CFTypeRef?) {
@@ -49,6 +49,14 @@ struct WindowCyclerTests {
         }
     }
 
+    /// A first read, with no windows seen before.
+    private func readWindows(
+        _ reader: WindowCycler.Reader
+    ) throws -> (all: [AppWindow], focused: AppWindow?, behind: AppWindow?) {
+        var seen: [AXUIElement] = []
+        return try WindowCycler.windows(pid: 1, seen: &seen, reader: reader)
+    }
+
     private static let listAttributes = [
         kAXWindowsAttribute, kAXMinimizedAttribute, kAXSubroleAttribute, kAXFocusedWindowAttribute,
         kAXMainAttribute,
@@ -59,7 +67,7 @@ struct WindowCyclerTests {
     @Test func theMainWindowBehindAFocusedDialogIsNotTheFocusedOne() throws {
         let app = FakeApp()
         app.dialogs = [1]
-        let read = try WindowCycler.windows(pid: 1, reader: app.reader)
+        let read = try readWindows(app.reader)
         #expect(read.all == [app.listed[0], app.listed[2]])
         #expect(read.focused == nil)
         #expect(read.behind == app.listed[2])
@@ -70,7 +78,7 @@ struct WindowCyclerTests {
     func theOnlyWindowBehindAFocusedDialogCanBeChosen(byClick: Bool) throws {
         let app = FakeApp()
         app.dialogs = [0, 1]
-        let read = try WindowCycler.windows(pid: 1, reader: app.reader)
+        let read = try readWindows(app.reader)
         var state = SwitchState<AppWindow>()
         let began = state.begin(
             pid: 1, windows: read.all, focused: read.focused, behind: read.behind, direction: .next,
@@ -93,7 +101,7 @@ struct WindowCyclerTests {
             app.failures[kAXFocusedWindowAttribute] = .init(error: .noValue, after: 0)
         }
         app.failures[attribute] = .init(after: 1)
-        #expect { try WindowCycler.windows(pid: 1, reader: app.reader) } throws: {
+        #expect { try readWindows(app.reader) } throws: {
             if case WindowCycler.ReadError.failed = $0 { true } else { false }
         }
         #expect(app.requests.last == attribute)
@@ -123,7 +131,7 @@ struct WindowCyclerTests {
 
         let list = FakeApp()
         list.failures[kAXMinimizedAttribute] = .init(after: after)
-        let read = try? WindowCycler.windows(pid: 1, reader: list.reader)
+        let read = try? readWindows(list.reader)
         #expect(read?.all == (isTimeout ? nil : list.listed))
         #expect(list.requests.filter { $0 == kAXMinimizedAttribute }.count == (isTimeout ? 1 : 3))
     }
@@ -133,7 +141,7 @@ struct WindowCyclerTests {
     @Test func quickFailureKeepsTheRestOfTheList() throws {
         let app = FakeApp()
         app.failures = [kAXMinimizedAttribute: .init(after: 0.01), kAXFocusedWindowAttribute: .init(after: 0.01)]
-        let read = try WindowCycler.windows(pid: 1, reader: app.reader)
+        let read = try readWindows(app.reader)
         #expect(read.all == app.listed)
         #expect(read.all.allSatisfy { !$0.isMinimised })
         #expect(read.focused == app.listed[2])
@@ -143,7 +151,7 @@ struct WindowCyclerTests {
     @Test func quickFailureOfTheSubroleLeavesTheWindowsOut() throws {
         let app = FakeApp()
         app.failures[kAXSubroleAttribute] = .init(after: 0.01)
-        #expect(try WindowCycler.windows(pid: 1, reader: app.reader).all.isEmpty)
+        #expect(try readWindows(app.reader).all.isEmpty)
         #expect(app.requests.filter { $0 == kAXSubroleAttribute }.count == 3)
     }
 
@@ -157,7 +165,7 @@ struct WindowCyclerTests {
     @Test func refusalIsToldApartFromFailure() {
         let app = FakeApp()
         app.failures[kAXWindowsAttribute] = .init(error: .apiDisabled, after: 0)
-        #expect { try WindowCycler.windows(pid: 1, reader: app.reader) } throws: {
+        #expect { try readWindows(app.reader) } throws: {
             if case WindowCycler.ReadError.notAllowed = $0 { true } else { false }
         }
     }
@@ -168,7 +176,7 @@ struct WindowCyclerTests {
     @Test func slowAnswersAreAllUsed() throws {
         let app = FakeApp()
         app.delay = 0.99
-        let read = try WindowCycler.windows(pid: 1, reader: app.reader)
+        let read = try readWindows(app.reader)
         #expect(read.all == app.listed)
         #expect(read.focused == app.listed[1])
         #expect(WindowCycler.titles(of: read.all, reader: app.reader) == ["W1", "W2", "W3"])

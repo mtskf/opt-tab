@@ -21,7 +21,29 @@ final class SwitchControllerTests {
         targetApp: { nil }, showGuide: { _, _ in }, appAnswered: { _ in },
         showMenu: { [weak self] in self?.menus.append($0) },
         makeHotkeys: { [hotkeys] _ in hotkeys },
-        activate: { [activated] window in activated.withLock { $0.append(window) } })
+        activate: { [activated] window in activated.withLock { $0.append(window) } },
+        readWindows: { [reads] pid, seen in try reads.read(pid, &seen) }, now: { [reads] in reads.time })
+
+    /// Answers for the apps. Its clock moves only while a read runs.
+    private final class Reads: @unchecked Sendable {
+        var time: TimeInterval = 100
+        var duration: TimeInterval = 0
+        var windows: [AppWindow] = []
+        /// What each read was given.
+        var seen: [[AXUIElement]] = []
+
+        func read(
+            _ pid: pid_t, _ seen: inout [AXUIElement]
+        ) throws -> (all: [AppWindow], focused: AppWindow?, behind: AppWindow?) {
+            self.seen.append(seen)
+            time += duration
+            // A reference that tells the apps and the reads apart.
+            seen.append(AXUIElementCreateApplication(pid * 1000 + pid_t(self.seen.count)))
+            return (windows, windows.first, nil)
+        }
+    }
+
+    private let reads = Reads()
 
     /// The app that the switch is in, whatever is really in front.
     private let app = pid_t(1)
@@ -126,6 +148,44 @@ final class SwitchControllerTests {
         #expect(!controller.panel.isOpen)
         #expect(hotkeys.panelKeys == [false])
         #expect(try await activations().isEmpty)
+    }
+
+    // MARK: Reading the windows
+
+    /// The time that the read took counts, so a slow app does not delay the panel twice.
+    @Test(arguments: [(0.05, false), (0.2, true)])
+    func thePanelDelayCountsFromTheKeyPress(duration: TimeInterval, showsAtOnce: Bool) throws {
+        reads.windows = windows
+        reads.duration = duration
+        #expect(try controller.begin(.next, pid: app))
+        #expect(controller.state.tick(now: reads.time, optionDown: true, frontmostPID: app)
+            == (showsAtOnce ? .showPanel : .none))
+        #expect(controller.state.tick(now: 100.16, optionDown: true, frontmostPID: app)
+            == (showsAtOnce ? .none : .showPanel))
+        close()
+    }
+
+    @Test func aQuickTapStaysAQuickTapHoweverSlowTheReadWas() async throws {
+        reads.windows = windows
+        reads.duration = 0.2
+        #expect(try controller.begin(.next, pid: app))
+        controller.tick(optionDown: false, frontmostPID: app)
+        #expect(!controller.panel.isOpen)
+        #expect(try await activations() == [windows[1]])
+    }
+
+    /// Without this, a window on another Space is lost in an app that has no Window menu.
+    @Test func eachSwitchGetsTheWindowsThatEarlierOnesSawInTheSameApp() throws {
+        reads.windows = windows
+        // Running ones, because the windows of apps that quit are dropped.
+        let pids = NSWorkspace.shared.runningApplications.map(\.processIdentifier).filter { $0 > 0 }.prefix(2)
+        let (one, two) = (try #require(pids.first), try #require(pids.last))
+        for pid in [one, two, one, two] {
+            _ = try controller.begin(.next, pid: pid)
+            close()
+        }
+        let first = [AXUIElementCreateApplication(one * 1000 + 1)], second = [AXUIElementCreateApplication(two * 1000 + 2)]
+        #expect(reads.seen == [[], [], first, second])
     }
 
     @Test func thePointerSelectsTheRowItOpenedOverOnlyAfterItMoved() throws {
