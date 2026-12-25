@@ -43,6 +43,10 @@ struct SwitcherPanelTests {
 
     private func title(of row: NSView) -> NSTextField { labels(in: row)[0] }
 
+    private let regular = NSFont.systemFont(ofSize: 16)
+    private let bold = NSFont.systemFont(ofSize: 16, weight: .semibold)
+    private var titleFonts: [NSFont?] { rows.map { title(of: $0).font } }
+
     /// The icon at the right edge of each row, if it has one.
     private var marks: [NSImageView?] {
         rows.map { row in descendants(of: row).compactMap { $0 as? NSImageView }.first }
@@ -85,6 +89,22 @@ struct SwitcherPanelTests {
             #expect(marks.map { $0?.contentTintColor } == [.controlAccentColor, nil, nil])
         }
         #expect(rows.map { $0.accessibilityLabel() } == ["Window 1, current window", "Window 2", "Window 3"])
+    }
+
+    @Test func onlyTheCurrentWindowHasABoldTitleAndItStaysWhenTheSelectionMoves() {
+        prepare([("Plan", false), ("Budget", true), ("Notes", false)], hasCurrent: true, selected: 1)
+        for selected in [1, 2, 0] {
+            panel.select(selected, animated: false)
+            #expect(titleFonts == [bold, regular, regular])
+        }
+    }
+
+    @Test func noTitleIsBoldWithoutACurrentWindow() {
+        prepare([("Plan", false), ("Budget", true), ("Notes", false)], selected: 0)
+        for selected in [0, 1, 2] {
+            panel.select(selected, animated: false)
+            #expect(titleFonts == [regular, regular, regular])
+        }
     }
 
     @Test func noWindowHasADotWithoutACurrentWindow() {

@@ -14,9 +14,10 @@ following the system language, with English for any other language.
 | Esc | Cancel |
 
 A quick ⌥⇥ tap switches without showing the panel. The order is fixed when the switch starts,
-with the current window first. In the panel, a dot in the accent colour marks the current window and
-stays there while the selection moves. A Dock icon marks minimised windows. A title that is too long
-for its row is shortened in the middle. A long list scrolls to keep the selection in view.
+with the current window first. In the panel, a bold title and a dot in the accent colour mark
+the current window and stay there while the selection moves. A Dock icon marks minimised windows. A
+title that is too long for its row is shortened in the middle. A long list scrolls to keep the
+selection in view.
 
 ## Build
 

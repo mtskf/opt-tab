@@ -222,21 +222,24 @@ private final class HighlightView: NSView {
     }
 }
 
-/// One window: its title and, when it is the current one or minimised, an icon that says so.
+/// One window: its title and, when it is the current one or minimised, an icon that says so. The
+/// title of the current one is also bold.
 private final class RowView: NSView {
     private typealias Metrics = Design.Panel
     private let onClick: () -> Void
-    private let title = NSTextField.label(size: Metrics.titleSize)
+    private let title: NSTextField
     private let mark: NSImageView?
 
     var isSelected = false {
-        // Only the highlight behind the row shows the selection. A change of weight would shift the text.
+        // Only the highlight behind the row shows the selection. A change of weight would shift the text,
+        // so the weight depends on the window alone.
         didSet { setAccessibilitySelected(isSelected) }
     }
 
     init(_ item: SwitcherPanel.Window, onClick: @escaping () -> Void) {
         self.onClick = onClick
         let label: String
+        var weight = NSFont.Weight.regular
         // A minimised window is never the current one.
         if item.isMinimised {
             // Full label colour everywhere in the panel, because dimmed text and icons can have too
@@ -246,14 +249,15 @@ private final class RowView: NSView {
             label = String(format: L10n.text("%@, minimised"), item.title)
         } else if item.isCurrent {
             mark = .symbol("circle.fill", size: Metrics.currentSize, color: .controlAccentColor)
+            weight = .semibold
             label = String(format: L10n.text("%@, current window"), item.title)
         } else {
             mark = nil
             label = item.title
         }
+        title = .label(item.title, size: Metrics.titleSize, weight: weight)
         super.init(frame: .zero)
 
-        title.stringValue = item.title
         // Titles differ at both ends (document first, app or project last), so the middle is cut.
         title.lineBreakMode = .byTruncatingMiddle
         title.usesSingleLineMode = true
