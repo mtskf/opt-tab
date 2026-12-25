@@ -6,7 +6,7 @@ import os
 @MainActor
 final class HotkeyManager {
     enum Action: UInt32 {
-        case next, previous, left, right, cancel
+        case next, previous, left, right, up, down, cancel
     }
 
     private struct Hotkey {
@@ -24,6 +24,8 @@ final class HotkeyManager {
         [
             Hotkey(action: .left, keyCode: kVK_LeftArrow, modifiers: modifiers),
             Hotkey(action: .right, keyCode: kVK_RightArrow, modifiers: modifiers),
+            Hotkey(action: .up, keyCode: kVK_UpArrow, modifiers: modifiers),
+            Hotkey(action: .down, keyCode: kVK_DownArrow, modifiers: modifiers),
             Hotkey(action: .cancel, keyCode: kVK_Escape, modifiers: modifiers),
         ]
     }

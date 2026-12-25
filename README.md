@@ -1,20 +1,22 @@
 # OptTab
 
 A small macOS menu bar app that switches between the windows of the current app, including
-windows minimised to the Dock. It looks and works like Cmd+Tab, but for one app's windows, and
-follows the system light or dark mode. The text is in English or Japanese, following the system
-language, with English for any other language.
+windows minimised to the Dock. The keys work like Cmd+Tab, but the panel is a list of window titles
+under the app's name. It follows the system light or dark mode. The text is in English or Japanese,
+following the system language, with English for any other language.
 
 | Key | Action |
 | --- | --- |
 | Hold ⌥, press ⇥ | Show the windows; ⇥ again moves forward |
 | ⌥⇧⇥ | Move backward |
-| ← → | Move the selection |
+| ↑ ↓, or ← → | Move the selection: ↑ and ← backward, ↓ and → forward |
 | Release ⌥, or click | Switch to the window, restoring it if minimised |
 | Esc | Cancel |
 
 A quick ⌥⇥ tap switches without showing the panel. The order is fixed when the switch starts,
-with the current window first.
+with the current window first. The panel shows the position, such as 2 / 5, and marks minimised
+windows. A title that is too long for its row is shortened in the middle. A long list scrolls to keep
+the selection in view.
 
 ## Build
 
@@ -116,9 +118,9 @@ self-signed certificate should avoid this (not tested here):
   main state, and which one is focused; and to restore, make main and raise the window you choose.
 - Titles are read when the panel opens and dropped when it closes. They are not logged, stored or
   sent. The only setting the app stores is whether to include minimised windows.
-- Hotkeys are registered with the system, which reports only those combinations. Esc and the arrows
-  are registered only during a switch, and the Option key state is read only during a switch. There
-  is no event tap and no keyboard monitoring.
+- Hotkeys are registered with the system, which reports only those combinations. Esc and the four
+  arrow keys are registered only during a switch, and the Option key state is read only during a
+  switch. There is no event tap and no keyboard monitoring.
 - There is no network code, third-party code, shell execution or AppleScript.
 
 Check it yourself:
@@ -132,17 +134,20 @@ The last command should print nothing. The app is not sandboxed, and it is not n
 
 ## Manual tests
 
-Automated tests cover the selection logic, and restoring and raising the test app's windows. They
-do not cover the items below, which have not been tested yet. Repeat 1 to 5 for Chrome, Finder and
-VS Code:
+Automated tests cover the selection logic, the panel's rows, header, scrolling and size, and
+restoring and raising the test app's windows. They do not cover the keys, the mouse and the system
+settings below. Items 1 to 4 and the long list in 5 were checked once with test windows on macOS
+27.3, in dark mode, but only the arrows went through the whole list, not ⇥. The rest has not been
+tested yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
 
 1. Open 3 or more windows. Hold ⌥ and press ⇥ repeatedly: every window is reached, and it wraps.
-   Repeat with ⇧, and with ← and →. Nothing moves until ⌥ is released.
+   Repeat with ⇧, with ↑ and ↓, and with ← and →. No window changes until ⌥ is released.
 2. Tap ⌥⇥ quickly: it switches to another window and the panel does not flash. Type: the text goes
    to the new window.
 3. Minimise two windows and select one: only that one is restored, and typing goes to it.
-4. Press Esc, and separately click a tile.
+4. Press Esc, and separately click a row.
 5. With one window open, ⌥⇥ does nothing. With one minimised window, it is restored.
+   With more windows than fit in the list, move past both ends: the selected row stays in view.
 6. Open the panel over a full screen app and on a second display.
 7. Quit the app, or close a window, while the panel is open: the panel goes away or the switch does
    nothing.

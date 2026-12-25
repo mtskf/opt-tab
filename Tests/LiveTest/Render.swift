@@ -29,35 +29,45 @@ import AppKit
 
     let icon = NSWorkspace.shared.icon(forFile: "/System/Library/CoreServices/Finder.app")
     let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
-    func panel(_ windows: [(String, Bool)], selected: Int) -> SwitcherPanel {
+    func panel(_ app: String, _ windows: [(String, Bool)], selected: Int) -> SwitcherPanel {
         let panel = SwitcherPanel()
         panel.prepare(
-            windows: windows.map { .init(title: $0.0, isMinimised: $0.1) }, icon: icon,
+            windows: windows.map { .init(title: $0.0, isMinimised: $0.1) }, appName: app, icon: icon,
             selected: selected, on: screen)
         return panel
     }
-    let four = [
-        ("Quarterly plan", false),
-        ("A long made-up document title that does not fit under one tile - project - Editor", true),
-        ("", false), ("Notes", true),
+    let long = "A long made-up document title that does not fit on one line of the panel - project - Editor"
+    let longJapanese = "架空の資料 とても長い日本語のウィンドウ名で一行には収まらないもの - 確認待ちの下書き.md"
+    let samples = [
+        (language: "en", app: "Editor", windows: [
+            ("2026 - Budget", false), ("2025 - Budget", false), (long, false), (long, true), ("", true),
+        ]),
+        (language: "ja", app: "表計算", windows: [
+            ("2026 - 予算案", false), ("2025 - 予算案", false), (longJapanese, false),
+            (longJapanese, true), ("", true),
+        ]),
     ]
-    let fifteen = (1...15).map {
-        ("架空の資料 第\($0)号 とても長い日本語のウィンドウ名で一行には収まらないもの - 下書き\($0).md", $0 % 4 == 0)
-    }
 
-    useLanguage("en")
-    let fourPanel = panel(four, selected: 1)
-    check("no appearance is set", NSApp.appearance == nil && fourPanel.appearance == nil)
-    // One panel is drawn in both modes, which also checks that it redraws after a switch.
-    for (name, mode) in modes {
-        setMode(mode)
-        save("panel-4-\(name)", png(of: fourPanel.contentView))
-        let difference = maximumDifference(
-            png(of: fourPanel.contentView), png(of: panel(four, selected: 1).contentView))
-        check("open panel follows the switch to \(name)", difference <= 2, "difference \(difference)")
+    for sample in samples {
+        useLanguage(sample.language)
+        setMode(nil)
+        let open = panel(sample.app, sample.windows, selected: 1)
+        check("no appearance is set", NSApp.appearance == nil && open.appearance == nil)
+        // One panel is drawn in both modes, which also checks that it redraws after a switch.
+        for (name, mode) in modes {
+            setMode(mode)
+            save("panel-5-\(sample.language)-\(name)", png(of: open.contentView))
+            let fresh = panel(sample.app, sample.windows, selected: 1)
+            let difference = maximumDifference(png(of: open.contentView), png(of: fresh.contentView))
+            check("open panel follows the switch to \(name)", difference <= 2, "difference \(difference)")
+
+            let fifteen = (1...15).map { ("\($0) - \(sample.windows[($0 - 1) % 4].0)", $0 % 4 == 0) }
+            for selected in [3, 14] {
+                save("panel-15-\(sample.language)-\(name)-row-\(selected + 1)",
+                     png(of: panel(sample.app, fifteen, selected: selected).contentView))
+            }
+        }
     }
-    setMode(.aqua)
-    save("panel-15-japanese", png(of: panel(fifteen, selected: 7).contentView))
 
     for (language, modes) in [("ja", modes), ("en", [modes[0]])] {
         useLanguage(language)

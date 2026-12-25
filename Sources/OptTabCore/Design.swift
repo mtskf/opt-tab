@@ -3,22 +3,34 @@ import AppKit
 /// Every size, radius and duration of the interface, in one place.
 enum Design {
     enum Panel {
-        static let padding: CGFloat = 22
+        static let width: CGFloat = 560
         static let screenMargin: CGFloat = 40
-        static let minimumWidth: CGFloat = 380
-        /// Icons shrink to fit many windows, down to a size at which titles are still readable.
-        static let iconSizes: ClosedRange<CGFloat> = 56...104
-        /// Space between the icon and the edge of its highlight.
-        static let highlightInset: CGFloat = 8
-        static let tileSpacing: CGFloat = 8
-        static let tileTitleGap: CGFloat = 6
-        static let tileTitleHeight: CGFloat = 15
-        static let tileTitleSize: CGFloat = 11
-        static let selectedTitleGap: CGFloat = 12
-        static let selectedTitleHeight: CGFloat = 20
-        static let selectedTitleSize: CGFloat = 15
-        static let minimisedIconAlpha: CGFloat = 0.45
-        static let badgeScale: CGFloat = 0.26
+        static let padding: CGFloat = 14
+        static let headerHeight: CGFloat = 28
+        static let headerGap: CGFloat = 4
+        static let headerTextSize: CGFloat = 13
+        static let iconSize: CGFloat = 20
+        static let iconGap: CGFloat = 8
+        static let rowHeight: CGFloat = 40
+        /// Space between the text and the edge of its row. The header lines up with it.
+        static let rowInset: CGFloat = 14
+        static let titleSize: CGFloat = 15
+        static let minimisedSize: CGFloat = 12
+        /// Between a title and the text at the right edge.
+        static let textGap: CGFloat = 12
+        static let rowRadius: CGFloat = 12
+        /// Shares its centre with the corner of a row.
+        static let radius = rowRadius + padding
+        /// Longer lists scroll. The half row shows that there is more.
+        static let maximumRows: CGFloat = 9.5
+
+        /// Height of the visible part of the list.
+        static func listHeight(rows: Int, available: CGFloat) -> CGFloat {
+            let limit = min(maximumRows, available / rowHeight)
+            if CGFloat(rows) <= limit { return CGFloat(rows) * rowHeight }
+            // Ends in the middle of a row, but always has room for the selected one.
+            return max((limit + 0.5).rounded(.down) - 0.5, 1) * rowHeight
+        }
     }
 
     enum Guide {
@@ -48,15 +60,6 @@ enum Design {
         static func duration(_ value: TimeInterval) -> TimeInterval {
             NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : value
         }
-    }
-
-    // Corner radii share one centre from the icon outwards. macOS app icons leave about 10% of
-    // the image empty on each side, and their own corner is about 18% of the image size.
-    static func highlightRadius(icon: CGFloat) -> CGFloat {
-        (icon * 0.28 + Panel.highlightInset).rounded()
-    }
-    static func panelRadius(icon: CGFloat) -> CGFloat {
-        highlightRadius(icon: icon) + Panel.padding
     }
 
     static var increasesContrast: Bool {

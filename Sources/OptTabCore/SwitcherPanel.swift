@@ -1,6 +1,6 @@
 import AppKit
 
-/// The window switcher, modelled on Cmd+Tab: a row of icons in a translucent panel.
+/// The window switcher: the app's name once, then a list of window titles, in a translucent panel.
 /// It never becomes key and never activates this app, so the current app keeps
 /// keyboard focus while the panel is open.
 public final class SwitcherPanel: NSPanel {
@@ -19,11 +19,13 @@ public final class SwitcherPanel: NSPanel {
     public private(set) var isOpen = false
 
     private typealias Metrics = Design.Panel
-    private let content = NSView()
+    private let content = FlippedView()
     private let scroll = NSScrollView()
     private let highlight = HighlightView()
-    private let selectedTitle = NSTextField.label(size: Metrics.selectedTitleSize, weight: .semibold)
-    private var tiles: [TileView] = []
+    private let appIcon = NSImageView()
+    private let appName = NSTextField.label(size: Metrics.headerTextSize)
+    private let position = NSTextField.label(size: Metrics.headerTextSize)
+    private var rows: [RowView] = []
 
     public init() {
         super.init(
@@ -38,73 +40,94 @@ public final class SwitcherPanel: NSPanel {
         hasShadow = true
         animationBehavior = .none
 
-        selectedTitle.truncateMiddle()
+        appIcon.imageScaling = .scaleProportionallyUpOrDown
+        appIcon.setAccessibilityElement(false)
+        appName.lineBreakMode = .byTruncatingTail
+        // Digits of one width, so that the text does not shift while the selection moves.
+        position.font = .monospacedDigitSystemFont(ofSize: Metrics.headerTextSize, weight: .regular)
+        position.alignment = .right
         scroll.drawsBackground = false
-        scroll.documentView = NSView()
+        scroll.horizontalScrollElasticity = .none
+        scroll.documentView = FlippedView()
         scroll.documentView?.addSubview(highlight)
-        content.addSubview(scroll)
-        content.addSubview(selectedTitle)
+        highlight.radius = Metrics.rowRadius
+        [appIcon, appName, position, scroll].forEach(content.addSubview)
     }
 
     public override var canBecomeKey: Bool { false }
     public override var canBecomeMain: Bool { false }
 
     /// Fills and positions the panel without showing it.
-    public func prepare(windows: [Window], icon: NSImage?, selected: Int, on screen: NSRect) {
-        let count = CGFloat(max(windows.count, 1))
-        let available = screen.width - 2 * (Metrics.screenMargin + Metrics.padding)
-        let fitting = ((available + Metrics.tileSpacing) / count - Metrics.tileSpacing
-            - 2 * Metrics.highlightInset).rounded(.down)
-        let iconSize = min(max(fitting, Metrics.iconSizes.lowerBound), Metrics.iconSizes.upperBound)
-        let tile = NSSize(
-            width: iconSize + 2 * Metrics.highlightInset,
-            height: iconSize + 2 * Metrics.highlightInset + Metrics.tileTitleGap
-                + Metrics.tileTitleHeight)
-        let step = tile.width + Metrics.tileSpacing
-        let rowWidth = step * count - Metrics.tileSpacing
-        let visibleWidth = min(rowWidth, available)
-
+    public func prepare(
+        windows: [Window], appName name: String, icon: NSImage?, selected: Int, on screen: NSRect
+    ) {
+        let listTop = Metrics.padding + Metrics.headerHeight + Metrics.headerGap
+        let listHeight = Metrics.listHeight(
+            rows: windows.count,
+            available: screen.height - 2 * Metrics.screenMargin - listTop - Metrics.padding)
         let size = NSSize(
-            width: max(visibleWidth + 2 * Metrics.padding, Metrics.minimumWidth),
-            height: tile.height + Metrics.selectedTitleGap + Metrics.selectedTitleHeight
-                + 2 * Metrics.padding)
+            width: min(Metrics.width, screen.width - 2 * Metrics.screenMargin),
+            height: listTop + listHeight + Metrics.padding)
         setFrame(
             NSRect(x: (screen.midX - size.width / 2).rounded(),
                    y: (screen.midY - size.height / 2).rounded(),
                    width: size.width, height: size.height),
             display: false)
-        contentView = Self.background(around: content, radius: Design.panelRadius(icon: iconSize))
+        contentView = Self.background(around: content, radius: Metrics.radius)
         content.frame = NSRect(origin: .zero, size: size)
-        // Clear of the rounded bottom corners.
-        let titleInset = Metrics.padding + Design.highlightRadius(icon: iconSize) / 2
-        selectedTitle.frame = NSRect(
-            x: titleInset, y: Metrics.padding,
-            width: size.width - 2 * titleInset, height: Metrics.selectedTitleHeight)
-        scroll.frame = NSRect(
-            x: ((size.width - visibleWidth) / 2).rounded(),
-            y: selectedTitle.frame.maxY + Metrics.selectedTitleGap,
-            width: visibleWidth, height: tile.height)
-        scroll.documentView?.frame = NSRect(x: 0, y: 0, width: rowWidth, height: tile.height)
 
-        removeTiles()
-        tiles = windows.enumerated().map { index, window in
-            let view = TileView(window, icon: icon) { [weak self] in self?.onClick?(index) }
-            view.frame = NSRect(origin: NSPoint(x: step * CGFloat(index), y: 0), size: tile)
+        appIcon.image = icon
+        appName.stringValue = name
+        layOutHeader(width: size.width, count: windows.count)
+
+        let rowSize = NSSize(width: size.width - 2 * Metrics.padding, height: Metrics.rowHeight)
+        scroll.frame = NSRect(
+            x: Metrics.padding, y: listTop, width: rowSize.width, height: listHeight)
+        scroll.documentView?.frame = NSRect(
+            x: 0, y: 0, width: rowSize.width, height: rowSize.height * CGFloat(windows.count))
+        scroll.contentView.scroll(to: .zero)
+
+        removeRows()
+        rows = windows.enumerated().map { index, window in
+            let view = RowView(window) { [weak self] in self?.onClick?(index) }
+            view.frame = NSRect(
+                origin: NSPoint(x: 0, y: rowSize.height * CGFloat(index)), size: rowSize)
             scroll.documentView?.addSubview(view)
             return view
         }
-        highlight.radius = Design.highlightRadius(icon: iconSize)
+        // Increase Contrast may have changed since the panel was last open.
+        highlight.needsDisplay = true
         select(selected, animated: false)
     }
 
-    public func select(_ index: Int, animated: Bool = true) {
-        guard tiles.indices.contains(index) else { return }
-        for (position, tile) in tiles.enumerated() { tile.isSelected = position == index }
-        let tile = tiles[index]
-        selectedTitle.stringValue = tile.item.title
-        tile.scrollToVisible(tile.bounds)
+    private func layOutHeader(width: CGFloat, count: Int) {
+        let header = NSRect(
+            x: Metrics.padding + Metrics.rowInset, y: Metrics.padding,
+            width: width - 2 * (Metrics.padding + Metrics.rowInset), height: Metrics.headerHeight)
+        appIcon.frame = NSRect(
+            x: header.minX, y: header.midY - Metrics.iconSize / 2,
+            width: Metrics.iconSize, height: Metrics.iconSize)
+        // Room for the widest position.
+        position.stringValue = Self.positionText(count, of: count)
+        position.placeVertically(in: header, x: header.maxX - position.fittingSize.width,
+                                 width: position.fittingSize.width)
+        let nameX = appIcon.frame.maxX + Metrics.iconGap
+        appName.placeVertically(
+            in: header, x: nameX, width: position.frame.minX - Metrics.textGap - nameX)
+    }
 
-        let target = tile.convert(tile.iconArea, to: scroll.documentView)
+    private static func positionText(_ position: Int, of count: Int) -> String {
+        "\(position) / \(count)"
+    }
+
+    public func select(_ index: Int, animated: Bool = true) {
+        guard rows.indices.contains(index) else { return }
+        for (position, row) in rows.enumerated() { row.isSelected = position == index }
+        position.stringValue = Self.positionText(index + 1, of: rows.count)
+        let row = rows[index]
+        row.scrollToVisible(row.bounds)
+
+        let target = row.frame
         let duration = animated ? Design.Motion.duration(Design.Motion.highlight) : 0
         NSAnimationContext.runAnimationGroup { context in
             context.duration = duration
@@ -122,7 +145,7 @@ public final class SwitcherPanel: NSPanel {
         fade(to: 1, duration: Design.Motion.fadeIn)
     }
 
-    /// Fades out and then forgets the window titles. The caller does not wait for the fade.
+    /// Fades out and then forgets what it showed. The caller does not wait for the fade.
     public func dismiss() {
         guard isOpen else { return }
         isOpen = false
@@ -130,8 +153,10 @@ public final class SwitcherPanel: NSPanel {
             // A new switch may have opened the panel again in the meantime.
             guard let self, !isOpen else { return }
             orderOut(nil)
-            removeTiles()
-            selectedTitle.stringValue = ""
+            removeRows()
+            appIcon.image = nil
+            appName.stringValue = ""
+            position.stringValue = ""
         }
     }
 
@@ -142,9 +167,9 @@ public final class SwitcherPanel: NSPanel {
         }, completionHandler: then)
     }
 
-    private func removeTiles() {
-        tiles.forEach { $0.removeFromSuperview() }
-        tiles = []
+    private func removeRows() {
+        rows.forEach { $0.removeFromSuperview() }
+        rows = []
     }
 
     /// The system material: Liquid Glass where macOS has it, otherwise the older blur.
@@ -178,7 +203,12 @@ public final class SwitcherPanel: NSPanel {
     }
 }
 
-/// The rounded shape behind the selected icon. It slides between tiles.
+/// Lays out from the top, as a list reads.
+private final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
+}
+
+/// The rounded shape behind the selected row. It slides between rows.
 private final class HighlightView: NSView {
     var radius: CGFloat = 0 { didSet { needsDisplay = true } }
 
@@ -194,41 +224,37 @@ private final class HighlightView: NSView {
     }
 }
 
-/// One window: the app icon, with a badge when minimised, and the title below.
-private final class TileView: NSView {
+/// One window: its title and, when it is minimised, a word that says so.
+private final class RowView: NSView {
     private typealias Metrics = Design.Panel
-    let item: SwitcherPanel.Window
     private let onClick: () -> Void
-    private let icon = NSImageView()
-    private let badge = NSImageView()
-    private let title = NSTextField.label(size: Metrics.tileTitleSize)
+    private let title = NSTextField.label(size: Metrics.titleSize)
+    private let minimised: NSTextField?
 
     var isSelected = false {
         didSet {
-            // Full label colour in both states, because dimmed text can fall below 4.5:1 on
+            // Full label colour everywhere in the panel, because dimmed text can fall below 4.5:1 on
             // glass over a mid-grey backdrop. Weight marks the selection instead.
             title.font = .systemFont(
-                ofSize: Metrics.tileTitleSize, weight: isSelected ? .semibold : .regular)
+                ofSize: Metrics.titleSize, weight: isSelected ? .semibold : .regular)
             setAccessibilitySelected(isSelected)
         }
     }
 
-    init(_ item: SwitcherPanel.Window, icon image: NSImage?, onClick: @escaping () -> Void) {
-        self.item = item
+    init(_ item: SwitcherPanel.Window, onClick: @escaping () -> Void) {
         self.onClick = onClick
+        minimised = item.isMinimised
+            ? .label(L10n.text("Minimised"), size: Metrics.minimisedSize) : nil
         super.init(frame: .zero)
 
-        icon.image = image
-        icon.imageScaling = .scaleProportionallyUpOrDown
         title.stringValue = item.title
-        title.truncateMiddle()
-        [icon, title].forEach(addSubview)
-        if item.isMinimised {
-            icon.alphaValue = Metrics.minimisedIconAlpha
-            badge.image = NSImage(systemSymbolName: "minus.circle.fill", accessibilityDescription: nil)
-            badge.symbolConfiguration = .init(paletteColors: [.windowBackgroundColor, .labelColor])
-            badge.imageScaling = .scaleProportionallyUpOrDown
-            addSubview(badge)
+        // Titles differ at both ends (document first, app or project last), so the middle is cut.
+        title.lineBreakMode = .byTruncatingMiddle
+        title.usesSingleLineMode = true
+        for text in [title, minimised].compactMap({ $0 }) {
+            // The row already speaks its texts, so VoiceOver skips these copies.
+            text.setAccessibilityElement(false)
+            addSubview(text)
         }
 
         setAccessibilityElement(true)
@@ -240,18 +266,15 @@ private final class TileView: NSView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// The square that holds the icon and its highlight.
-    var iconArea: NSRect {
-        NSRect(x: 0, y: bounds.height - bounds.width, width: bounds.width, height: bounds.width)
-    }
-
     override func layout() {
         super.layout()
-        icon.frame = iconArea.insetBy(dx: Metrics.highlightInset, dy: Metrics.highlightInset)
-        let side = (icon.frame.width * Metrics.badgeScale).rounded()
-        badge.frame = NSRect(
-            x: icon.frame.maxX - side, y: icon.frame.minY, width: side, height: side)
-        title.frame = NSRect(x: 0, y: 0, width: bounds.width, height: Metrics.tileTitleHeight)
+        var end = bounds.maxX - Metrics.rowInset
+        if let minimised {
+            let width = minimised.fittingSize.width
+            minimised.placeVertically(in: bounds, x: end - width, width: width)
+            end -= width + Metrics.textGap
+        }
+        title.placeVertically(in: bounds, x: Metrics.rowInset, width: end - Metrics.rowInset)
     }
 
     // The panel is never key, so the first click must already count.
@@ -266,12 +289,10 @@ private final class TileView: NSView {
 }
 
 private extension NSTextField {
-    /// Titles differ at both ends (document first, app or project last), so the middle is cut.
-    /// The tile already speaks the title, so VoiceOver skips this copy.
-    func truncateMiddle() {
-        alignment = .center
-        lineBreakMode = .byTruncatingMiddle
-        usesSingleLineMode = true
-        setAccessibilityElement(false)
+    /// Centres one line of text in the height of `area`.
+    func placeVertically(in area: NSRect, x: CGFloat, width: CGFloat) {
+        let height = fittingSize.height
+        frame = NSRect(
+            x: x, y: (area.midY - height / 2).rounded(), width: width, height: height)
     }
 }

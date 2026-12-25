@@ -67,8 +67,8 @@ final class SwitchController {
                 startTimer()
                 tick()
             }
-        case .left: move(.previous)
-        case .right: move(.next)
+        case .left, .up: move(.previous)
+        case .right, .down: move(.next)
         case .cancel:
             state.cancel()
             finish(activating: nil)
@@ -145,10 +145,11 @@ final class SwitchController {
 
     private func showPanel() {
         guard let screen = NSScreen.main else { return }
+        let app = NSWorkspace.shared.frontmostApplication
         let titles = WindowCycler.titles(of: state.windows)
         panel.prepare(
             windows: zip(state.windows, titles).map { .init(title: $1, isMinimised: $0.isMinimised) },
-            icon: NSWorkspace.shared.frontmostApplication?.icon,
+            appName: app?.localizedName ?? "", icon: app?.icon,
             selected: state.selectedIndex, on: screen.visibleFrame)
         panel.present()
     }
