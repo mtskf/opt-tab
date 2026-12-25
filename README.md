@@ -20,7 +20,8 @@ the selection in view.
 
 ## Build
 
-Needs the Xcode Command Line Tools; Xcode is not required.
+Needs the Xcode Command Line Tools with the macOS 27.3 SDK or later; Xcode is not required. An
+older SDK fails to compile. The built app still targets macOS 14 or later.
 
     scripts/build-app.sh          # creates build/OptTab.app
     swift test                    # unit tests
