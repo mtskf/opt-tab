@@ -39,6 +39,10 @@ final class SwitchController {
     /// Switches without the panel. Used by the menu, where Option is not held.
     func switchNow(_ direction: Direction) {
         guard let app = targetApp(), begin(direction, in: app), let window = state.commit() else { return }
+        releaseGuideFocus()
+        // OptTab itself can be in front, for example just after it was opened. Raising a window
+        // does not bring its app forward, so typing would not reach it.
+        if !app.isActive { app.activate() }
         finish(activating: window)
     }
 
@@ -50,11 +54,7 @@ final class SwitchController {
                 move(direction)
                 return
             }
-            // Give up keyboard focus if the guide has it, or typing would stay there.
-            if let guide = NSApp.keyWindow, guide.styleMask.contains(.nonactivatingPanel) {
-                guide.orderOut(nil)
-                guide.orderFrontRegardless()
-            }
+            releaseGuideFocus()
             if let app = targetApp(), begin(direction, in: app) {
                 guard app.isActive else {
                     // OptTab itself is in front, for example just after it was opened. Hand
@@ -73,6 +73,13 @@ final class SwitchController {
             state.cancel()
             finish(activating: nil)
         }
+    }
+
+    /// Gives up keyboard focus if the guide has it, or typing would stay there. The guide stays open.
+    private func releaseGuideFocus() {
+        guard let guide = NSApp.keyWindow, guide.styleMask.contains(.nonactivatingPanel) else { return }
+        guide.orderOut(nil)
+        guide.orderFrontRegardless()
     }
 
     private func begin(_ direction: Direction, in app: NSRunningApplication) -> Bool {

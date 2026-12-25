@@ -154,6 +154,10 @@ VS Code:
 10. Turn on Reduce Motion, Reduce Transparency and Increase Contrast in turn, and check the panel.
 11. Use the guide with the keyboard only, and with VoiceOver.
 12. Turn on Launch at Login, then log out and in.
+13. With two or more windows open in an app, choose Next Window Now in the menu, then type: the text
+    goes to the chosen window. Repeat with Previous Window Now. Do both from each of these starts:
+    - OptTab is in front: open it again from Finder, then close the guide.
+    - The app is in front, but the guide has the keyboard: open the guide from the menu, then click it.
 
 If the keys do nothing, try Next Window Now in the menu. If that works, the fault is in the hotkey;
 if not, it is in the Accessibility calls.
