@@ -2,7 +2,8 @@
 
 A small macOS menu bar app that switches between the windows of the current app, including
 windows minimised to the Dock. It looks and works like Cmd+Tab, but for one app's windows, and
-follows the system light or dark mode.
+follows the system light or dark mode. The text is in English or Japanese, following the system
+language, with English for any other language.
 
 | Key | Action |
 | --- | --- |
@@ -15,12 +16,6 @@ follows the system light or dark mode.
 A quick ⌥⇥ tap switches without showing the panel. The order is fixed when the switch starts,
 with the current window first.
 
-## Known issue
-
-The app lists only windows with the Accessibility subrole `AXStandardWindow`. Plain AppKit
-windows were seen to report `AXDialog` while minimised (macOS 27.3), so those are missing from
-the list. Minimised VS Code and Chrome windows report `AXStandardWindow` and are listed.
-
 ## Build
 
 Needs the Xcode Command Line Tools; Xcode is not required.
@@ -30,8 +25,13 @@ Needs the Xcode Command Line Tools; Xcode is not required.
     swift run LiveTest            # drives the core against its own small test windows
 
 `LiveTest` needs the Accessibility permission for the terminal it runs in. It is a developer tool
-and is not part of the app. `swift run LiveTest --render <folder>` draws the panel with made-up
-titles into PNG files and checks that it follows a light or dark mode change.
+and is not part of the app. It also has:
+
+    swift run LiveTest --render <folder> Resources    # draw the panel and guide with made-up titles
+    swift run LiveTest --strings build/OptTab.app     # check the languages and icon in a built app
+
+Rendering also checks that the panel follows a light or dark mode change. Glass is drawn as a flat
+fill in these images, so they do not show how translucent the panel is on screen.
 
 The linker may warn about missing search paths under `/Library/Developer/CommandLineTools/Developer`.
 This package does not set those paths.
@@ -39,9 +39,13 @@ This package does not set those paths.
 ## Permission
 
 1. Move `build/OptTab.app` to `/Applications` and open it.
-2. Choose Open Settings and turn on OptTab in System Settings > Privacy & Security >
+2. A guide opens. Choose Open System Settings and turn on OptTab under Privacy & Security >
    Accessibility. macOS may also show its own dialog.
-3. Choose Recheck, in the alert or in the menu.
+3. Go back to the guide. It notices the permission within about a second. Choose Done: the
+   shortcut does nothing while the guide itself is the front window.
+
+The guide also opens when you press ⌥⇥ without the permission, and from the Accessibility item in
+the menu.
 
 The default signature is ad hoc. macOS then usually ties the permission to that exact build, so
 expect to grant it again after each rebuild: remove the old entry from the list first. A
@@ -62,7 +66,9 @@ self-signed certificate should avoid this (not tested here):
 
 - Windows on other Spaces, including full screen ones, may be missing: the Accessibility API
   generally lists only windows on the current Space.
-- Each switch reads the windows of the front app only. Dialogs and utility panels are left out.
+- Each switch reads the windows of the front app only. Dialogs and utility panels are left
+  out, except a dialog that is minimised: AppKit windows report themselves as dialogs
+  (`AXDialog`) while minimised (seen on macOS 27.3), so the two cannot be told apart.
 - If an app does not answer, each request to it gives up after 1 second.
 
 ## Security
@@ -89,8 +95,9 @@ The last command should print nothing. The app is not sandboxed, and it is not n
 
 ## Manual tests
 
-Automated tests do not cover real key presses, the panel on screen or keyboard focus in real apps.
-Repeat for Chrome, Finder and VS Code:
+Automated tests cover the selection logic, and restoring and raising the test app's windows. They
+do not cover the items below, which have not been tested yet. Repeat 1 to 5 for Chrome, Finder and
+VS Code:
 
 1. Open 3 or more windows. Hold ⌥ and press ⇥ repeatedly: every window is reached, and it wraps.
    Repeat with ⇧, and with ← and →. Nothing moves until ⌥ is released.
@@ -103,7 +110,12 @@ Repeat for Chrome, Finder and VS Code:
 7. Quit the app, or close a window, while the panel is open: the panel goes away or the switch does
    nothing.
 8. Switch between light and dark mode while OptTab runs: the panel follows.
-9. Turn off the permission: ⌥⇥ does nothing, and the icon becomes a warning once the menu is opened.
+9. Open OptTab without the permission: the guide appears, OptTab is in the Accessibility list after
+   you choose the button, and the guide changes when you turn it on. Turn the permission off again:
+   ⌥⇥ switches nothing and opens the guide.
+10. Turn on Reduce Motion, Reduce Transparency and Increase Contrast in turn, and check the panel.
+11. Use the guide with the keyboard only, and with VoiceOver.
+12. Turn on Launch at Login, then log out and in.
 
 If the keys do nothing, try Next Window Now in the menu. If that works, the fault is in the hotkey;
 if not, it is in the Accessibility calls.

@@ -6,13 +6,21 @@ cd "$(dirname "$0")/.."
 app="build/OptTab.app"
 swift build -c release --product OptTab
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/OptTab" "$app/Contents/MacOS/OptTab"
+cp -R Resources/en.lproj Resources/ja.lproj "$app/Contents/Resources/"
+
+# The icon is drawn in code by the developer tool, which is not part of the app.
+swift run LiveTest --icon build/AppIcon.iconset
+iconutil --convert icns --output "$app/Contents/Resources/AppIcon.icns" build/AppIcon.iconset
+
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleExecutable</key><string>OptTab</string>
     <key>CFBundleIdentifier</key><string>local.opttab</string>
     <key>CFBundleName</key><string>OptTab</string>
