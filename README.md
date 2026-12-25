@@ -118,3 +118,7 @@ Check it yourself:
     grep -rnE 'URLSession|NWConnection|CFSocket|import Network|http|Process\(|NSAppleScript|CGEvent\.tap|GlobalMonitor' Sources
 
 The last command should print nothing. The app is not sandboxed, and it is not notarised.
+
+## License
+
+[MIT](LICENSE)
