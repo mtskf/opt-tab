@@ -102,7 +102,9 @@ self-signed certificate should avoid this (not tested here):
 - Each switch reads the windows of the front app only. Dialogs and utility panels are left
   out, except a dialog that is minimised: AppKit windows report themselves as dialogs
   (`AXDialog`) while minimised (seen on macOS 27.3), so the two cannot be told apart.
-- If an app does not answer, each request to it gives up after 1 second.
+- If an app does not answer, the request gives up after 1 second and OptTab stops reading: the
+  switch does nothing, or the panel shows the remaining windows without titles. An app that answers
+  slowly can still hold OptTab up for longer, because each request has its own limit.
 
 ## Security
 

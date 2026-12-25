@@ -80,6 +80,20 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
         })
     }
 
+    // A stopped process is a real hung app: one time-out of about 1 second, not one per request.
+    if let read = try? WindowCycler.windows(pid: pid) {
+        kill(pid, SIGSTOP)
+        let start = ProcessInfo.processInfo.systemUptime
+        let titles = WindowCycler.titles(of: read.all)
+        let seconds = ProcessInfo.processInfo.systemUptime - start
+        kill(pid, SIGCONT)
+        check("a hung app costs one time-out",
+              titles == ["", "", "", ""] && (0.9..<1.9).contains(seconds), "\(seconds) s")
+        check("it answers again afterwards", wait { state() == restored }, "\(state())")
+    } else {
+        check("reading the windows before the hang", false)
+    }
+
     let closing = window("W2")
     input.fileHandleForWriting.write(Data("close\n".utf8))
     check("one window left", wait { state() == ["W1": false] }, "\(state())")

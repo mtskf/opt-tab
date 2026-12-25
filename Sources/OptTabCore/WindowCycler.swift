@@ -1,4 +1,5 @@
 import ApplicationServices
+import Foundation
 import os
 
 /// Sendable because AXUIElement is an immutable reference to a window in another process.
@@ -17,35 +18,57 @@ public struct AppWindow: Equatable, @unchecked Sendable {
 public enum WindowCycler {
     private static let log = Logger(subsystem: "local.opttab", category: "windows")
 
-    /// Limits every Accessibility call in this process, so a hung app cannot freeze it.
-    /// Long enough for an app to answer while its window animates out of the Dock.
+    /// Seconds. Long enough for an app to answer while its window animates out of the Dock.
+    private static let messagingTimeout: Float = 1
+
+    /// Limits every Accessibility call in this process. The limit is per request, so the reads below
+    /// also stop at the first time-out. An app that answers slowly can still take longer in total.
     public static func setMessagingTimeout() {
-        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), messagingTimeout)
+    }
+
+    /// The system calls behind a read, so that tests can stand in for a hung app.
+    struct Reader {
+        var copy: (AXUIElement, String) -> (error: AXError, value: CFTypeRef?)
+        /// Seconds on a clock that never goes back.
+        var now: () -> TimeInterval
+
+        static let system = Reader(
+            copy: { element, name in
+                var value: CFTypeRef?
+                let error = AXUIElementCopyAttributeValue(element, name as CFString, &value)
+                return (error, value)
+            },
+            now: { ProcessInfo.processInfo.systemUptime })
     }
 
     public enum ReadError: Error {
         /// This app may not control the target app.
         case notAllowed
+        /// The window list could not be read, or the app stopped answering.
         case failed
     }
 
     /// The app's standard windows, and the one the user is on.
     public static func windows(pid: pid_t) throws -> (all: [AppWindow], focused: AppWindow?) {
+        try windows(pid: pid, reader: .system)
+    }
+
+    static func windows(pid: pid_t, reader: Reader) throws -> (all: [AppWindow], focused: AppWindow?) {
         let app = AXUIElementCreateApplication(pid)
-        var value: CFTypeRef?
-        let error = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
+        let (error, value) = reader.copy(app, kAXWindowsAttribute)
         guard error == .success, let elements = value as? [AXUIElement] else {
             log.error("Reading windows of pid \(pid) failed: AXError \(error.rawValue)")
             throw error == .apiDisabled ? ReadError.notAllowed : .failed
         }
-        let all = elements
-            .map { AppWindow(element: $0, isMinimised: isMinimised($0)) }
-            .filter(isSwitchable)
+        let all = try elements
+            .map { AppWindow(element: $0, isMinimised: try isMinimised($0, reader)) }
+            .filter { try isSwitchable($0, reader) }
 
         // The focused window can be a dialog that is not in the list; then use the main window.
-        let focusedElement = attribute(app, kAXFocusedWindowAttribute)
-        let focused = all.first { focusedElement != nil && CFEqual($0.element, focusedElement) }
-            ?? all.first { attribute($0.element, kAXMainAttribute) as? Bool == true }
+        let focusedElement = try attribute(app, kAXFocusedWindowAttribute, reader)
+        let focused = try all.first { focusedElement != nil && CFEqual($0.element, focusedElement) }
+            ?? all.first { try attribute($0.element, kAXMainAttribute, reader) as? Bool == true }
         log.info("pid \(pid): \(elements.count) windows, \(all.count) listed, \(all.filter(\.isMinimised).count) minimised")
         return (all, focused)
     }
@@ -53,21 +76,38 @@ public enum WindowCycler {
     /// AppKit windows report AXDialog instead of AXStandardWindow while they are minimised
     /// (seen on macOS 27.3). Without the exception they would be missing from the list. The cost
     /// is that a real dialog is listed too while it is minimised.
-    private static func isSwitchable(_ window: AppWindow) -> Bool {
-        let subrole = attribute(window.element, kAXSubroleAttribute) as? String
+    private static func isSwitchable(_ window: AppWindow, _ reader: Reader) throws -> Bool {
+        let subrole = try attribute(window.element, kAXSubroleAttribute, reader) as? String
         return subrole == kAXStandardWindowSubrole
             || (window.isMinimised && subrole == kAXDialogSubrole)
     }
 
     public static func title(of window: AppWindow) -> String {
-        attribute(window.element, kAXTitleAttribute) as? String ?? ""
+        titles(of: [window])[0]
+    }
+
+    /// One title per window, empty if it cannot be read. After a time-out the rest stay empty.
+    public static func titles(of windows: [AppWindow]) -> [String] {
+        titles(of: windows, reader: .system)
+    }
+
+    static func titles(of windows: [AppWindow], reader: Reader) -> [String] {
+        var titles = [String](repeating: "", count: windows.count)
+        for (index, window) in windows.enumerated() {
+            do {
+                titles[index] = try attribute(window.element, kAXTitleAttribute, reader) as? String ?? ""
+            } catch {
+                break
+            }
+        }
+        return titles
     }
 
     /// Restores the window if it is minimised, then makes it main and raises it.
     @discardableResult
     public static func activate(_ window: AppWindow) -> Bool {
         // Read again: the state may have changed while the panel was open.
-        if isMinimised(window.element),
+        if (try? isMinimised(window.element, .system)) ?? false,
            !set(window.element, kAXMinimizedAttribute, false) { return false }
         let isMain = set(window.element, kAXMainAttribute, true)
         let error = AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
@@ -75,15 +115,24 @@ public enum WindowCycler {
         return isMain && error == .success
     }
 
-    private static func isMinimised(_ element: AXUIElement) -> Bool {
-        attribute(element, kAXMinimizedAttribute) as? Bool ?? false
+    private static func isMinimised(_ element: AXUIElement, _ reader: Reader) throws -> Bool {
+        try attribute(element, kAXMinimizedAttribute, reader) as? Bool ?? false
     }
 
-    private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-        var value: CFTypeRef?
-        let error = AXUIElementCopyAttributeValue(element, name as CFString, &value)
+    /// Nil if the attribute cannot be read. Throws only if the app did not answer in time.
+    private static func attribute(
+        _ element: AXUIElement, _ name: String, _ reader: Reader
+    ) throws -> CFTypeRef? {
+        let start = reader.now()
+        let (error, value) = reader.copy(element, name)
+        let elapsed = reader.now() - start
         if error != .success, error != .noValue {
             log.error("Reading \(name, privacy: .public) failed: AXError \(error.rawValue)")
+        }
+        // This error can also come back at once, for other reasons. Only the time taken tells the
+        // two apart; the margin allows for a time-out that fires a little early.
+        if error == .cannotComplete, elapsed >= Double(messagingTimeout) * 0.9 {
+            throw ReadError.failed
         }
         return error == .success ? value : nil
     }

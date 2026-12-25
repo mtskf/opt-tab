@@ -1,0 +1,150 @@
+import ApplicationServices
+import Testing
+@testable import OptTabCore
+
+/// Drives the reads against a stand-in app. Its clock moves only while a request is waiting.
+struct WindowCyclerTests {
+    private final class FakeApp {
+        struct Failure {
+            var error = AXError.cannotComplete
+            var after: TimeInterval
+        }
+
+        /// Elements that are never sent a request; the process ids do not have to exist.
+        let windows = (1...3).map { AXUIElementCreateApplication(pid_t(900_000 + $0)) }
+        /// How long each successful request takes.
+        var delay: TimeInterval = 0
+        /// Attributes that fail, in every element.
+        var failures: [String: Failure] = [:]
+        private(set) var requests: [String] = []
+        private var time: TimeInterval = 0
+
+        var listed: [AppWindow] { windows.map { AppWindow(element: $0, isMinimised: false) } }
+
+        var reader: WindowCycler.Reader {
+            .init(copy: { self.answer($0, $1) }, now: { self.time })
+        }
+
+        private func answer(_ element: AXUIElement, _ name: String) -> (error: AXError, value: CFTypeRef?) {
+            requests.append(name)
+            if let failure = failures[name] {
+                time += failure.after
+                return (failure.error, nil)
+            }
+            time += delay
+            let index = windows.firstIndex(of: element)
+            switch name {
+            case kAXWindowsAttribute: return (.success, windows as CFArray)
+            case kAXFocusedWindowAttribute: return (.success, windows[1])
+            case kAXMinimizedAttribute: return (.success, false as CFBoolean)
+            case kAXSubroleAttribute: return (.success, kAXStandardWindowSubrole as CFString)
+            case kAXMainAttribute: return (.success, (index == 2) as CFBoolean)
+            case kAXTitleAttribute: return (.success, "W\((index ?? -1) + 1)" as CFString)
+            default: return (.attributeUnsupported, nil)
+            }
+        }
+    }
+
+    private static let listAttributes = [
+        kAXWindowsAttribute, kAXMinimizedAttribute, kAXSubroleAttribute, kAXFocusedWindowAttribute,
+        kAXMainAttribute,
+    ]
+
+    // MARK: Time-outs
+
+    /// The app hangs at some point while the list is read: nothing is asked after the time-out.
+    @Test(arguments: listAttributes) func timeoutEndsReadingTheList(attribute: String) {
+        let app = FakeApp()
+        // The main window is only looked for when no focused window is reported.
+        if attribute == kAXMainAttribute {
+            app.failures[kAXFocusedWindowAttribute] = .init(error: .noValue, after: 0)
+        }
+        app.failures[attribute] = .init(after: 1)
+        #expect { try WindowCycler.windows(pid: 1, reader: app.reader) } throws: {
+            if case WindowCycler.ReadError.failed = $0 { true } else { false }
+        }
+        #expect(app.requests.last == attribute)
+        #expect(app.requests.filter { $0 == attribute }.count == 1)
+    }
+
+    @Test func timeoutLeavesTheRemainingTitlesEmpty() {
+        let app = FakeApp()
+        var reader = app.reader
+        let copy = reader.copy
+        // The app answers for the first window, then hangs.
+        reader.copy = { element, name in
+            if element == app.windows[1] { app.failures[name] = .init(after: 1) }
+            return copy(element, name)
+        }
+        #expect(WindowCycler.titles(of: app.listed, reader: reader) == ["W1", "", ""])
+        #expect(app.requests.count == 2)
+    }
+
+    /// A time-out can fire a little early; anything quicker than 0.9 s is an ordinary failure.
+    @Test(arguments: [(0.9, true), (0.89, false)])
+    func failureCountsAsTimeoutFromNineTenthsOfTheLimit(after: TimeInterval, isTimeout: Bool) {
+        let titles = FakeApp()
+        titles.failures[kAXTitleAttribute] = .init(after: after)
+        #expect(WindowCycler.titles(of: titles.listed, reader: titles.reader) == ["", "", ""])
+        #expect(titles.requests.count == (isTimeout ? 1 : 3))
+
+        let list = FakeApp()
+        list.failures[kAXMinimizedAttribute] = .init(after: after)
+        let read = try? WindowCycler.windows(pid: 1, reader: list.reader)
+        #expect(read?.all == (isTimeout ? nil : list.listed))
+        #expect(list.requests.filter { $0 == kAXMinimizedAttribute }.count == (isTimeout ? 1 : 3))
+    }
+
+    // MARK: Failures that return at once
+
+    @Test func quickFailureKeepsTheRestOfTheList() throws {
+        let app = FakeApp()
+        app.failures = [kAXMinimizedAttribute: .init(after: 0.01), kAXFocusedWindowAttribute: .init(after: 0.01)]
+        let read = try WindowCycler.windows(pid: 1, reader: app.reader)
+        #expect(read.all == app.listed)
+        #expect(read.all.allSatisfy { !$0.isMinimised })
+        #expect(read.focused == app.listed[2])
+    }
+
+    @Test func quickFailureOfTheSubroleLeavesTheWindowsOut() throws {
+        let app = FakeApp()
+        app.failures[kAXSubroleAttribute] = .init(after: 0.01)
+        #expect(try WindowCycler.windows(pid: 1, reader: app.reader).all.isEmpty)
+        #expect(app.requests.filter { $0 == kAXSubroleAttribute }.count == 3)
+    }
+
+    @Test func quickFailureStillAsksForEveryTitle() {
+        let app = FakeApp()
+        app.failures[kAXTitleAttribute] = .init(after: 0.01)
+        #expect(WindowCycler.titles(of: app.listed, reader: app.reader) == ["", "", ""])
+        #expect(app.requests.count == 3)
+    }
+
+    @Test func refusalIsToldApartFromFailure() {
+        let app = FakeApp()
+        app.failures[kAXWindowsAttribute] = .init(error: .apiDisabled, after: 0)
+        #expect { try WindowCycler.windows(pid: 1, reader: app.reader) } throws: {
+            if case WindowCycler.ReadError.notAllowed = $0 { true } else { false }
+        }
+    }
+
+    // MARK: Slow answers
+
+    /// Only failures count: an answer that arrives just in time is used, however slow the app is.
+    @Test func slowAnswersAreAllUsed() throws {
+        let app = FakeApp()
+        app.delay = 0.99
+        let read = try WindowCycler.windows(pid: 1, reader: app.reader)
+        #expect(read.all == app.listed)
+        #expect(read.focused == app.listed[1])
+        #expect(WindowCycler.titles(of: read.all, reader: app.reader) == ["W1", "W2", "W3"])
+    }
+
+    /// Another error that takes long is not a time-out.
+    @Test func slowFailureOfAnotherKindKeepsReading() {
+        let app = FakeApp()
+        app.failures[kAXTitleAttribute] = .init(error: .failure, after: 1)
+        _ = WindowCycler.titles(of: app.listed, reader: app.reader)
+        #expect(app.requests.count == 3)
+    }
+}

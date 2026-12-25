@@ -145,10 +145,9 @@ final class SwitchController {
 
     private func showPanel() {
         guard let screen = NSScreen.main else { return }
+        let titles = WindowCycler.titles(of: state.windows)
         panel.prepare(
-            windows: state.windows.map {
-                .init(title: WindowCycler.title(of: $0), isMinimised: $0.isMinimised)
-            },
+            windows: zip(state.windows, titles).map { .init(title: $1, isMinimised: $0.isMinimised) },
             icon: NSWorkspace.shared.frontmostApplication?.icon,
             selected: state.selectedIndex, on: screen.visibleFrame)
         panel.present()
