@@ -52,7 +52,7 @@ enum Design {
     }
 
     enum Guide {
-        static let width: CGFloat = 460
+        static let width: CGFloat = 480
         static let height: CGFloat = 480
         static let radius: CGFloat = 16
         /// The widest line of text, and the picture of the settings.
@@ -60,19 +60,20 @@ enum Design {
         static let screenMargin: CGFloat = 24
 
         // Distances from the top of the card. They are the same on every slide.
-        static let pictureCenter: CGFloat = 138
-        static let headlineCenter: CGFloat = 281
-        static let statusCenter: CGFloat = 382
+        static let pictureCenter: CGFloat = 142
+        static let headlineCenter: CGFloat = 290
+        static let statusCenter: CGFloat = 377
         static let statusGap: CGFloat = 6
-        static let buttonCenter: CGFloat = 416
-        static let footerCenter: CGFloat = 454
+        static let buttonCenter: CGFloat = 411
+        static let footerCenter: CGFloat = 452
         /// From the middle of the headline to the top of the message.
         static let messageGap: CGFloat = 19
-        // Without a button, picture and text together are in the middle of the card.
-        static let readyPictureCenter: CGFloat = 184
+        // Without a message and a button, picture and headline together are in the middle of the card.
+        static let readyPictureCenter: CGFloat = 210
+        static let readyHeadlineCenter: CGFloat = 300
         // The explanation of a problem is longer, so it starts higher.
-        static let problemPictureCenter: CGFloat = 100
-        static let problemHeadlineCenter: CGFloat = 196
+        static let problemPictureCenter: CGFloat = 110
+        static let problemHeadlineCenter: CGFloat = 206
 
         static let headlineSize: CGFloat = 21
         static let bodySize: CGFloat = 13

@@ -44,7 +44,7 @@ struct GuideViewTests {
         }
         #expect(window.canBecomeKey)
         #expect(window.styleMask.contains(.nonactivatingPanel))
-        #expect(window.frame.size == NSSize(width: 460, height: 480))
+        #expect(window.frame.size == NSSize(width: 480, height: 480))
     }
 
     @Test func isAboveOtherAppsAndBelowTheSwitcher() {
@@ -108,16 +108,45 @@ struct GuideViewTests {
         #expect(cancelled == 1)
     }
 
-    @Test func voiceOverGetsThePictureAndThePage() throws {
+    private func pictureLabels(in view: NSView) -> [String] {
+        descendants(of: view).filter { $0.accessibilityRole() == .image && $0.isAccessibilityElement() }
+            .compactMap { $0.accessibilityLabel() }
+    }
+
+    @Test func voiceOverGetsThePictureAndThePage() {
         let view = GuideView { _ in }
         view.show(Self.flow(.needsPermission, steps: 2), isPerApp: true)
-        let labels = descendants(of: view).filter { $0.accessibilityRole() == .image && $0.isAccessibilityElement() }
-            .compactMap { $0.accessibilityLabel() }
-        #expect(labels.contains { $0.contains("Recently Requested") && $0.contains("Override System Protections") })
+        let labels = pictureLabels(in: view)
+        #expect(labels.contains("""
+            System & App Protection Override
+            1 Press +
+            2 Recently Requested OptTab
+            3 Override System Protections all apps
+            4 Review each action and click OK, then allow.
+            """))
         #expect(labels.contains("Page 3 of 3"))
-        #expect(view.announcement.hasPrefix("Page 3 of 3\nLast step"))
+        #expect(view.announcement.hasPrefix("Page 3 of 3\nAllow OptTab to switch windows\n"))
+    }
+
+    /// Before macOS 27.3 the permission is in another pane.
+    @Test func voiceOverGetsTheStepsForTheOlderSettings() {
+        let view = GuideView { _ in }
+        view.show(Self.flow(.needsPermission, steps: 2), isPerApp: false)
+        #expect(pictureLabels(in: view).contains(
+            "Privacy & Security\n1 Choose Accessibility\n2 Turn on OptTab"))
+    }
+
+    /// An empty message must not be left for VoiceOver, and must come back on the next page.
+    @Test func readyHasOnlyAHeadline() throws {
+        func message(in view: GuideView) -> NSView? {
+            descendants(of: view).first { $0.identifier == GuideView.messageID }
+        }
+        let view = GuideView { _ in }
         view.show(Self.flow(.needsPermission, granted: true), isPerApp: true)
-        #expect(view.announcement.hasPrefix("OptTab is ready"))
+        #expect(view.announcement == "OptTab is ready")
+        #expect(message(in: view) == nil)
+        view.show(Self.flow(.needsPermission), isPerApp: true)
+        #expect(message(in: view) != nil)
     }
 
     /// A symbol beside this text looks like a checkbox.

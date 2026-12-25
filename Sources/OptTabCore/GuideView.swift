@@ -95,23 +95,24 @@ final class GuideView: NSView {
         let text = GuideText(flow: flow, isPerApp: isPerApp)
         headline.stringValue = text.headline
         message.attributedStringValue = Self.paragraph(text.message)
+        // VoiceOver would stop at an empty text.
+        message.isHidden = text.message.isEmpty
         status.show(text.status)
         // A page that stands alone has other text lengths, and nothing to line up with.
-        let isProblem = flow.page == .problem
-        headlineCenter.constant = isProblem ? Metrics.problemHeadlineCenter : Metrics.headlineCenter
+        let (pictureCenter, textCenter) = switch flow.page {
+        case .welcome, .choose, .permission: (Metrics.pictureCenter, Metrics.headlineCenter)
+        case .problem: (Metrics.problemPictureCenter, Metrics.problemHeadlineCenter)
+        case .ready: (Metrics.readyPictureCenter, Metrics.readyHeadlineCenter)
+        }
+        headlineCenter.constant = textCenter
         messageTop.constant = headlineCenter.constant + Metrics.messageGap
 
         picture?.removeFromSuperview()
         let picture = Self.picture(for: flow.page, isPerApp: isPerApp)
         content.addFlexible(picture)
-        let center = switch flow.page {
-        case .welcome, .choose, .permission: Metrics.pictureCenter
-        case .problem: Metrics.problemPictureCenter
-        case .ready: Metrics.readyPictureCenter
-        }
         NSLayoutConstraint.activate([
             picture.centerXAnchor.constraint(equalTo: centerXAnchor),
-            picture.centerYAnchor.constraint(equalTo: topAnchor, constant: center),
+            picture.centerYAnchor.constraint(equalTo: topAnchor, constant: pictureCenter),
         ])
         self.picture = picture
 
@@ -129,7 +130,7 @@ final class GuideView: NSView {
         let slide = flow.slides.firstIndex(of: flow.page)
         dots.show(count: flow.slides.count, current: slide)
         announcement = [dots.accessibilityLabel(), text.headline, text.message]
-            .compactMap { $0 }.joined(separator: "\n")
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
 
         guard animated else { return }
         let duration = Design.Motion.duration(Design.Motion.guide)
@@ -195,6 +196,7 @@ final class GuideView: NSView {
 /// The words of a page.
 private struct GuideText {
     let headline: String
+    /// Empty if the headline says it all.
     let message: String
     var status: (symbol: String?, text: String)?
 
@@ -204,24 +206,24 @@ private struct GuideText {
         switch flow.page {
         case .welcome:
             headline = L10n.text("Hold Option and press Tab")
-            message = L10n.text("Each Tab press selects the next window of the current app.\nRelease Option to switch to the selected window.")
+            message = L10n.text("Like ⌘Tab, but for windows in the current app.")
         case .choose:
             headline = L10n.text("Choose by title")
-            message = L10n.text("Dot: current window. Down arrow: minimised.\n↑ and ↓ work too. Esc cancels.")
+            message = L10n.text("With Option held, each Tab press moves the selection.\nRelease Option to switch.")
         case .permission:
-            headline = L10n.text("Last step: one permission")
+            headline = L10n.text("Allow OptTab to switch windows")
             message = L10n.text(isPerApp
-                ? "It lets OptTab list windows and bring up the one you choose.\nmacOS always shows a strong warning for this permission."
-                : "It lets OptTab list windows and bring up the one you choose.\nAlready on but not working? Remove OptTab from the list and add it again.")
+                ? "OptTab needs permission to list and switch windows."
+                : "OptTab needs permission to list and switch windows.\nOn but not working? Remove and re-add OptTab in the list.")
             status = waiting
         case .ready:
             headline = L10n.text("OptTab is ready")
-            message = L10n.text("Try Option + Tab now.")
+            message = ""
         case .problem:
             if case .refused(let name) = flow.state {
                 headline = String(format: L10n.text("%@ refused access"), name)
                 message = String(
-                    format: L10n.text("macOS reports that OptTab is allowed, but %@ refused its request. Press ⌥⇥ in that app to try again. If it still fails, remove OptTab from the list in System Settings and add it again."),
+                    format: L10n.text("macOS reports that OptTab is allowed, but %@ refused its request. Press Option + Tab in that app to try again. If it still fails, remove OptTab from the list in System Settings and add it again."),
                     name)
                 status = ("exclamationmark.circle", L10n.text("Access was refused"))
             } else if case .needsAllApps(let name) = flow.state {

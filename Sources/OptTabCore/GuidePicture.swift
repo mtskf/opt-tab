@@ -45,11 +45,11 @@ final class GuidePicture: NSView {
 
     /// A small switcher panel with made-up titles.
     static func panel() -> NSView {
-        let app = L10n.text("Spreadsheet")
+        let app = "Finder"
         let windows = [
-            SwitcherPanel.Window(title: L10n.text("2026 - Budget"), isMinimised: false, isCurrent: true),
-            .init(title: L10n.text("2025 - Budget"), isMinimised: false, isCurrent: false),
-            .init(title: L10n.text("Meeting notes"), isMinimised: true, isCurrent: false),
+            SwitcherPanel.Window(title: L10n.text("Documents"), isMinimised: false, isCurrent: true),
+            .init(title: L10n.text("Downloads"), isMinimised: false, isCurrent: false),
+            .init(title: L10n.text("Pictures"), isMinimised: true, isCurrent: false),
         ]
         let icon = NSImageView(
             image: NSWorkspace.shared.icon(forFile: "/System/Library/CoreServices/Finder.app"))
@@ -82,8 +82,9 @@ final class GuidePicture: NSView {
             BoxView(NSView(), radius: Settings.lightSize / 2, fill: $0)
                 .fix(width: Settings.lightSize, height: Settings.lightSize)
         }, spacing: Settings.lightGap)
+        let pane = L10n.text(isPerApp ? "System & App Protection Override" : "Privacy & Security")
         let title = row([
-            lights, NSTextField.label(L10n.text("Privacy & Security"), size: Settings.titleSize, weight: .medium),
+            lights, NSTextField.label(pane, size: Settings.titleSize, weight: .medium),
         ], spacing: Settings.padding)
 
         func words(_ key: String) -> NSTextField { .label(L10n.text(key), size: Settings.textSize) }
@@ -110,7 +111,8 @@ final class GuidePicture: NSView {
             steps = [
                 sentence("Press %@", around: key(NSTextField.label("+", size: Settings.plusSize, weight: .medium))),
                 [key(row([recent, app([])], spacing: Settings.keyGap))],
-                [key(name, isStrong: true), words("→ OK all, then allow")],
+                [key(name), words("all apps")],
+                [confirmation()],
             ]
         } else {
             let toggle = SwitchView()
@@ -133,7 +135,7 @@ final class GuidePicture: NSView {
         box.fix(width: Metrics.textWidth)
         let spoken = rows.map { texts(in: $0).joined(separator: " ") }
         return GuidePicture(
-            box, label: ([L10n.text("Privacy & Security")] + spoken).joined(separator: "\n"))
+            box, label: ([pane] + spoken).joined(separator: "\n"))
     }
 
     static func checkmark() -> NSView {
@@ -175,6 +177,18 @@ final class GuidePicture: NSView {
             return [NSTextField.label(text, size: Settings.textSize)]
         }
         return words(parts.first) + [view] + words(parts.dropFirst().first)
+    }
+
+    /// The last step, with the name of the button in bold.
+    private static func confirmation() -> NSView {
+        let label = NSTextField.label(
+            L10n.text("Review each action and click OK, then allow."), size: Settings.textSize)
+        let text = NSMutableAttributedString(attributedString: label.attributedStringValue)
+        text.addAttribute(
+            .font, value: NSFont.systemFont(ofSize: Settings.textSize, weight: .bold),
+            range: (text.string as NSString).range(of: "OK"))
+        label.attributedStringValue = text
+        return label
     }
 
     private static func appIcon(body: CGFloat) -> NSView {
