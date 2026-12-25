@@ -30,8 +30,6 @@
 
 "Next: ⌥⇥    Previous: ⌥⇧⇥" = "次へ: ⌥⇥    前へ: ⌥⇧⇥";
 "Hotkeys could not be registered" = "ショートカットを登録できませんでした";
-"Next Window Now" = "今すぐ次のウィンドウへ";
-"Previous Window Now" = "今すぐ前のウィンドウへ";
 "Include Minimised Windows" = "最小化したウィンドウを含める";
 "Launch at Login" = "ログイン時に起動";
 "Accessibility: Allowed" = "アクセシビリティ: 許可済み";

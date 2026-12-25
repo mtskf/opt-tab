@@ -36,16 +36,6 @@ final class SwitchController {
         }
     }
 
-    /// Switches without the panel. Used by the menu, where Option is not held.
-    func switchNow(_ direction: Direction) {
-        guard let app = targetApp(), begin(direction, in: app), let window = state.commit() else { return }
-        releaseGuideFocus()
-        // OptTab itself can be in front, for example just after it was opened. Raising a window
-        // does not bring its app forward, so typing would not reach it.
-        if !app.isActive { app.activate() }
-        finish(activating: window)
-    }
-
     private func handle(_ action: HotkeyManager.Action) {
         switch action {
         case .next, .previous:

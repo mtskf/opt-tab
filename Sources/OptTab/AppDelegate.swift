@@ -62,8 +62,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if controller?.hotkeysRegistered != true {
             menu.addItem(label("Hotkeys could not be registered"))
         }
-        menu.addItem(item("Next Window Now", #selector(nextNow)))
-        menu.addItem(item("Previous Window Now", #selector(previousNow)))
         menu.addItem(.separator())
         menu.addItem(item("Include Minimised Windows", #selector(toggleMinimised),
                           on: SettingsStore.includeMinimised))
@@ -100,9 +98,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
         statusItem?.button?.setAccessibilityLabel("OptTab")
     }
-
-    @objc private func nextNow() { controller?.switchNow(.next) }
-    @objc private func previousNow() { controller?.switchNow(.previous) }
 
     private var targetApp: NSRunningApplication? {
         let workspace = NSWorkspace.shared

@@ -164,18 +164,23 @@ tested yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
 10. Turn on Reduce Motion, Reduce Transparency and Increase Contrast in turn, and check the panel.
 11. Use the guide with the keyboard only, and with VoiceOver.
 12. Turn on Launch at Login, then log out and in.
-13. With two or more windows open in an app, choose Next Window Now in the menu, then type: the text
-    goes to the chosen window. Repeat with Previous Window Now. Do both from each of these starts:
-    - OptTab is in front: open it again from Finder, then close the guide.
-    - The app is in front, but the guide has the keyboard: open the guide from the menu, then click it.
+13. With two or more Finder windows open, open OptTab again from Finder, then close the guide. Press
+    ⌥⇥, then type: the text goes to the chosen Finder window. If OptTab was still in front, the first
+    press only brings Finder back, and the second one switches. Repeat with ⌥⇧⇥.
 14. Open three windows in an app and minimise one. In that app, hold ⌥ and press ⇥, keep ⌥ down until
     the panel shows, then press Esc: all three windows are listed. Turn off Include Minimised Windows
     in the menu and do the same: only the other two are listed. Quit OptTab and open it again: the
     menu item is still unchecked, and the app's panel still lists two. Turn the setting on again: all
     three are listed.
 
-If the keys do nothing, try Next Window Now in the menu. If that works, the fault is in the hotkey;
-if not, it is in the Accessibility calls.
+If the keys do nothing, open the menu: it says so if the hotkeys could not be registered. If it does
+not, watch the log below while pressing ⌥⇥ in an app:
+
+- A line with window counts: the key arrived and the windows were read. With one listed window there is
+  nothing to switch to, unless it is minimised and Include Minimised Windows is on.
+- An error: the line names what failed, such as access or an Accessibility call.
+- Nothing: this alone does not show the cause. Try again with an app in front and no panel open. If
+  there is still nothing, see Conflicts.
 
 ## Logs
 
