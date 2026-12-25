@@ -63,10 +63,16 @@ import AppKit
         useLanguage(language)
         for (name, mode) in modes {
             setMode(mode)
-            for (state, granted) in [("not-granted", false), ("granted", true)] {
-                for (version, perApp) in [("", true), ("-before-27.3", false)] {
+            let states: [(String, GuideState)] = [
+                ("not-granted", .needsPermission), ("app-missing", .needsApp("Finder")),
+                ("granted", .ready),
+            ]
+            for (state, guideState) in states {
+                // Before macOS 27.3, access is never limited to some apps.
+                for (version, perApp) in [("", true), ("-before-27.3", false)]
+                where perApp || state != "app-missing" {
                     let view = PermissionGuide.view(
-                        isGranted: granted, isPerApp: perApp, openSettings: {}, done: {})
+                        state: guideState, isPerApp: perApp, openSettings: {}, done: {})
                     let window = NSWindow(
                         contentRect: NSRect(origin: .zero, size: view.fittingSize),
                         styleMask: .borderless, backing: .buffered, defer: true)

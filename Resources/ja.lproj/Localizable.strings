@@ -11,10 +11,13 @@
 "Open System Settings" = "システム設定を開く";
 "Already on but not working, for example after a rebuild? Remove OptTab from the list and add it again." = "オンなのに動かない場合（再ビルド後など）は、リストから OptTab を削除して追加し直してください。";
 "OptTab needs no Screen Recording or Input Monitoring permission and has no network code." = "画面収録や入力監視の許可は不要です。通信するコードも含みません。";
-"Welcome to OptTab" = "OptTab へようこそ";
-"Press Option+Tab in any app. The first time, macOS asks whether OptTab may control that app." = "どのアプリでも Option+Tab を押してください。初回は、OptTab がそのアプリを制御してよいか macOS が確認します。";
-"In each new app, macOS asks for your permission first." = "新しいアプリでは、最初に macOS が許可を確認します。";
-"No question, or access denied? Open System Settings" = "確認が出ない、または拒否した場合: システム設定を開く";
+"OptTab needs your permission to list and switch the current app's windows." = "使用中のアプリのウィンドウを一覧表示して切り替えるために、許可が必要です。";
+"Press + and choose OptTab, under “Recently Requested” or with “Choose App…”." = "+ を押し、「最近の要求」または「アプリを選択…」から OptTab を選びます。";
+"Choose “Override System Protections” for all apps, or “Choose Apps” for only some. Then confirm the warnings." = "すべてのアプリなら「システム保護を上書き」、一部だけなら「アプリを選択」を選び、警告を確認します。";
+"The macOS warnings are expected: this permission is powerful." = "強い権限のため macOS が警告を表示しますが、想定どおりの動作です。";
+"%@ is not allowed yet" = "%@ はまだ許可されていません";
+"To switch its windows, add %@ to OptTab's list in System Settings." = "ウィンドウを切り替えるには、システム設定で OptTab のリストに %@ を追加してください。";
+"An app does not work? Open System Settings" = "動かないアプリがある場合: システム設定を開く";
 "OptTab is ready" = "準備ができました";
 "Hold Option and press Tab to switch windows" = "Option を押しながら Tab でウィンドウを切り替えます";
 "Access is allowed" = "許可されています";
@@ -29,6 +32,5 @@
 "Launch at Login" = "ログイン時に起動";
 "Accessibility: Allowed" = "アクセシビリティ: 許可済み";
 "Accessibility: Not Allowed…" = "アクセシビリティ: 未許可…";
-"Allow for All Apps…" = "すべてのアプリで許可…";
 "OptTab Guide…" = "OptTab ガイド…";
 "Quit OptTab" = "OptTab を終了";

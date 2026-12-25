@@ -42,17 +42,27 @@ Move `build/OptTab.app` to `/Applications` and open it. A short guide opens.
 
 ### macOS 27.3 and later
 
-Press ⌥⇥ in any app. If OptTab may not control that app yet, macOS is asked about that app only;
-answer the question and press ⌥⇥ again. Per app is the default because it gives OptTab less access.
+The permission is in Privacy & Security > System & App Protection Override. The guide leads there:
 
-- Allow for All Apps… in the menu asks for the broad permission instead. macOS calls it System &
-  App Protection Override and warns that it gives full control of the Mac and access to all data.
-  OptTab does not need it; it only saves answering for each app.
-- If no question appears, or you refused, the guide has a link to the settings. An app you refused
-  is asked about again when you press ⌥⇥ there after 10 seconds.
+1. Choose Open System Settings in the guide.
+2. Press + and choose OptTab: under Recently Requested, or with Choose App… from Applications.
+3. Choose Override System Protections to allow all apps, or Choose Apps to allow only some. The
+   second gives OptTab less access. Then confirm the warnings. They are expected, because this
+   permission is powerful.
+
+The guide notices the change within about a second. If you allowed only some apps, pressing ⌥⇥ in
+another app opens the guide, which names the app to add.
+
+- An app without a bundle identifier cannot be added on its own. It needs access to all apps.
 - Unconfirmed: third-party reports say that access to one app may first last only 24 hours, and can
-  be changed to At Any Time in the settings.
-- An app without a bundle identifier cannot be allowed on its own. OptTab shows the guide instead.
+  be changed in the settings.
+
+Why OptTab does not simply ask: macOS 27.3 has a way for an app to ask about a single app
+(`kAXTrustedCheckOptionTargetBundleIdentifier` in `AXUIElement.h`). OptTab tried it, and macOS showed
+nothing. The log of `universalAccessAuthWarn` said `phase=notEntitled`, sometimes followed by
+`phase=recentlyDenied via=bundle`. So the question seems to be kept for apps with an entitlement that
+OptTab does not have. OptTab still sends the request, because it seems to be what lists the app under
+Recently Requested, for a short while according to third-party reports.
 
 ### Before macOS 27.3
 
@@ -61,8 +71,8 @@ Privacy & Security > Accessibility. The guide notices this within about a second
 
 ### If the guide is closed
 
-Open OptTab again from Finder or Spotlight, or choose the guide in the menu. Pressing ⌥⇥ without
-access also leads to the macOS question or to the guide.
+Open OptTab again from Finder or Spotlight, or choose the guide in the menu. Pressing ⌥⇥ in an app
+without access also opens it.
 
 ### Rebuilding
 
@@ -93,9 +103,9 @@ self-signed certificate should avoid this (not tested here):
 ## Security
 
 - Accessibility access is powerful: an app that has it can read the contents of the apps it covers
-  and control them. macOS does not narrow it to what OptTab does. From macOS 27.3 it can be limited
-  to single apps, which is what OptTab asks for. The broad permission, and the only one before 27.3,
-  covers every app, and also lets an app see what is on screen and what you type.
+  and control them. macOS does not narrow it to what OptTab does. From macOS 27.3 you can limit it to
+  chosen apps. Access to all apps, the only choice before 27.3, also lets an app see what is on
+  screen and what you type.
 - OptTab uses it to read the front app's window list, and each window's type, title, minimised and
   main state, and which one is focused; and to restore, make main and raise the window you choose.
 - Titles are read when the panel opens and dropped when it closes. They are not logged, stored or
@@ -131,10 +141,10 @@ VS Code:
 7. Quit the app, or close a window, while the panel is open: the panel goes away or the switch does
    nothing.
 8. Switch between light and dark mode while OptTab runs: the panel follows.
-9. Open OptTab without any access: the guide appears. On macOS 27.3 or later, press ⌥⇥ in an app:
-   macOS asks about that app only, the guide does not cover the question, and ⌥⇥ works after you
-   allow it. Refuse in another app: ⌥⇥ asks again after 10 seconds and shows the guide. Remove the
-   access in the settings: ⌥⇥ asks again.
+9. Open OptTab without any access: the guide appears and stays above System Settings. Follow its
+   steps: OptTab can be added, and the guide changes to ready. Allow only some apps, then press ⌥⇥
+   in another one: the guide names that app, and changes when you add it. Remove the access: ⌥⇥
+   opens the guide again.
    Close the guide, then open OptTab again from Finder: the guide returns.
    Click the guide, then switch with ⌥⇥: typing goes to the chosen window, not to the guide.
 10. Turn on Reduce Motion, Reduce Transparency and Increase Contrast in turn, and check the panel.

@@ -18,9 +18,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         WindowCycler.setMessagingTimeout()
         controller = SwitchController(
             targetApp: { [weak self] in self?.targetApp },
-            showGuide: { [weak self] in
+            showGuide: { [weak self] app in
                 self?.updateIcon()
-                self?.guide.show(takingFocus: false)
+                self?.guide.show(for: app, takingFocus: false)
             })
 
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -36,13 +36,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if !AXIsProcessTrusted() {
             log.info("No access to any app yet")
-            guide.show(takingFocus: true)
+            guide.show(for: targetApp, takingFocus: true)
         }
     }
 
     /// Opening the app again, from Finder or Spotlight, leads back to the guide.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        guide.show(takingFocus: true)
+        guide.show(for: targetApp, takingFocus: true)
         return false
     }
 
@@ -70,8 +70,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                           on: SMAppService.mainApp.status == .enabled))
         menu.addItem(.separator())
         if SystemAccess.isPerApp {
-            menu.addItem(item("Allow for All Apps…", #selector(allowAllApps),
-                              on: SystemAccess.isAllowed(bundleID: nil)))
             menu.addItem(item("OptTab Guide…", #selector(showGuide)))
         } else {
             menu.addItem(item(
@@ -96,9 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func updateIcon() {
-        // Where access is given app by app, having none yet is not a fault.
-        let ready = (SystemAccess.isPerApp || AXIsProcessTrusted())
-            && controller?.hotkeysRegistered == true
+        let ready = AXIsProcessTrusted() && controller?.hotkeysRegistered == true
         statusItem?.button?.image = ready ? Glyph.menuBarImage() : NSImage(
             systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
         statusItem?.button?.setAccessibilityLabel("OptTab")
@@ -139,14 +135,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Permission
 
-    @objc private func showGuide() { guide.show(takingFocus: true) }
-
-    @objc private func allowAllApps() {
-        guard #available(macOS 27.3, *) else { return }
-        if SystemAccess.isAllowed(bundleID: nil) {
-            SystemAccess.openSettings()
-        } else {
-            SystemAccess.ask(bundleID: nil)
-        }
-    }
+    @objc private func showGuide() { guide.show(for: targetApp, takingFocus: true) }
 }

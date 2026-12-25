@@ -11,16 +11,18 @@ final class SwitchController {
     private var timer: Timer?
     private var hotkeys: HotkeyManager?
     private let targetApp: () -> NSRunningApplication?
-    private let showGuide: () -> Void
-    private var gate = AccessGate()
+    private let showGuide: (NSRunningApplication) -> Void
     /// Off the main thread, so that a slow app cannot freeze the panel's fade.
     /// Serial, so that a new switch sees the result of the last one.
     private let accessibility = DispatchQueue(label: "local.opttab.accessibility", qos: .userInteractive)
 
     var hotkeysRegistered: Bool { hotkeys?.isRegistered ?? false }
 
-    /// `showGuide` must not take keyboard focus: a macOS question may be open.
-    init(targetApp: @escaping () -> NSRunningApplication?, showGuide: @escaping () -> Void) {
+    /// `showGuide` gets the app that cannot be controlled.
+    init(
+        targetApp: @escaping () -> NSRunningApplication?,
+        showGuide: @escaping (NSRunningApplication) -> Void
+    ) {
         self.targetApp = targetApp
         self.showGuide = showGuide
         hotkeys = HotkeyManager { [weak self] in self?.handle($0) }
@@ -70,14 +72,17 @@ final class SwitchController {
     }
 
     private func begin(_ direction: Direction, in app: NSRunningApplication) -> Bool {
-        guard hasAccess(to: app) else { return false }
+        guard SystemAccess.isAllowed(bundleID: app.bundleIdentifier) else {
+            explainMissingAccess(to: app)
+            return false
+        }
         let pid = app.processIdentifier
         let windows: (all: [AppWindow], focused: AppWindow?)
         do {
             windows = try accessibility.sync { try WindowCycler.windows(pid: pid) }
         } catch WindowCycler.ReadError.notAllowed {
             // The app itself refused, although macOS reported access.
-            requestAccess(to: app, isAllowed: false)
+            explainMissingAccess(to: app)
             return false
         } catch {
             return false
@@ -88,37 +93,14 @@ final class SwitchController {
             now: ProcessInfo.processInfo.systemUptime, isMinimised: \.isMinimised)
     }
 
-    private func hasAccess(to app: NSRunningApplication) -> Bool {
-        requestAccess(to: app, isAllowed: SystemAccess.isAllowed(bundleID: app.bundleIdentifier))
-    }
-
-    /// Returns true if access exists. Otherwise the user is led on: to the macOS question for
-    /// this app where there is one, or else to the guide.
-    @discardableResult
-    private func requestAccess(to app: NSRunningApplication, isAllowed: Bool) -> Bool {
-        guard #available(macOS 27.3, *) else {
-            if !isAllowed {
-                log.error("Accessibility permission is missing")
-                showGuide()
-            }
-            return isAllowed
-        }
-        let decision = gate.decide(
-            bundleID: app.bundleIdentifier, canAsk: app.activationPolicy == .regular,
-            isAllowed: isAllowed, now: ProcessInfo.processInfo.systemUptime)
-        switch decision {
-        case .allowed: return true
-        case .ask(let bundleID, let again):
-            log.info("Asking for access to \(bundleID, privacy: .public)")
+    /// Asks macOS and shows the guide. macOS 27.3 has a question for a single app, but shows it
+    /// only to entitled apps. Asking still puts OptTab under Recently Requested in the settings.
+    private func explainMissingAccess(to app: NSRunningApplication) {
+        log.error("No access to pid \(app.processIdentifier)")
+        if #available(macOS 27.3, *), let bundleID = app.bundleIdentifier {
             SystemAccess.ask(bundleID: bundleID)
-            // macOS may stay silent, for example after a refusal, so offer the way to Settings.
-            if again { showGuide() }
-        case .wait: break
-        case .unavailable:
-            log.error("Cannot ask for access to pid \(app.processIdentifier): no bundle identifier, or not a regular app")
-            showGuide()
         }
-        return false
+        showGuide(app)
     }
 
     private func move(_ direction: Direction) {
