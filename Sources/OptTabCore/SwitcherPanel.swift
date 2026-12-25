@@ -6,13 +6,18 @@ import AppKit
 public final class SwitcherPanel: NSPanel {
     public struct Window {
         let title: String
+        /// Follows the title and stays whole when the title is too long.
+        let ending: String
         let isMinimised: Bool
         let isFullScreen: Bool
         /// The window the user is on, whatever is selected.
         let isCurrent: Bool
 
-        public init(title: String, isMinimised: Bool, isFullScreen: Bool = false, isCurrent: Bool) {
+        public init(
+            title: String, ending: String = "", isMinimised: Bool, isFullScreen: Bool = false, isCurrent: Bool
+        ) {
             self.title = title.isEmpty ? L10n.text("Untitled window") : title
+            self.ending = ending
             self.isMinimised = isMinimised
             self.isFullScreen = isFullScreen
             self.isCurrent = isCurrent
@@ -20,6 +25,7 @@ public final class SwitcherPanel: NSPanel {
 
         /// What VoiceOver reads for the row.
         var spokenTitle: String {
+            let title = title + ending
             // A minimised window is never the current one.
             if isMinimised { return String(format: L10n.text("%@, minimised"), title) }
             let spoken = isCurrent ? String(format: L10n.text("%@, current window"), title) : title
@@ -48,11 +54,11 @@ public final class SwitcherPanel: NSPanel {
 
         /// The rows of a switch, in its order.
         public static func list<Item>(
-            of state: SwitchState<Item>, titles: [String], isMinimised: (Item) -> Bool,
+            of state: SwitchState<Item>, titles: [ShortTitle], isMinimised: (Item) -> Bool,
             isFullScreen: (Item) -> Bool
         ) -> [Window] {
             zip(state.windows, titles).enumerated().map { index, window in
-                Window(title: window.1, isMinimised: isMinimised(window.0),
+                Window(title: window.1.page, ending: window.1.ending, isMinimised: isMinimised(window.0),
                        isFullScreen: isFullScreen(window.0), isCurrent: state.hasCurrent && index == 0)
             }
         }
@@ -355,6 +361,7 @@ private final class GearView: PressableView {
 private final class RowView: PressableView {
     private typealias Metrics = Design.Panel
     private let title: NSTextField
+    private let ending: NSTextField?
     private let mark: NSImageView?
 
     var isSelected = false {
@@ -365,14 +372,20 @@ private final class RowView: PressableView {
 
     init(_ item: SwitcherPanel.Window) {
         mark = item.mark()
-        title = .label(
-            item.title, size: Metrics.titleSize, weight: item.isCurrent ? .semibold : .regular)
+        let weight: NSFont.Weight = item.isCurrent ? .semibold : .regular
+        title = .label(item.title, size: Metrics.titleSize, weight: weight)
+        // Without its space, because labels already leave about as much around their text.
+        ending = item.ending.isEmpty ? nil : .label(
+            item.ending.trimmingCharacters(in: .whitespaces), size: Metrics.titleSize, weight: weight)
         super.init(label: item.spokenTitle)
 
-        // Titles differ at both ends (document first, app or project last), so the middle is cut.
-        title.lineBreakMode = .byTruncatingMiddle
-        title.usesSingleLineMode = true
-        for view in [title, mark].compactMap({ $0 }) {
+        // The page or document comes first and is read from its start. The app's name, which used to be at the
+        // end, is already gone.
+        for label in [title, ending] {
+            label?.lineBreakMode = .byTruncatingTail
+            label?.usesSingleLineMode = true
+        }
+        for view in [title, ending, mark].compactMap({ $0 }) {
             // The row already speaks both, so VoiceOver skips them.
             view.setAccessibilityElement(false)
             addSubview(view)
@@ -389,7 +402,14 @@ private final class RowView: PressableView {
             mark.frame = NSRect(x: end - width, y: 0, width: width, height: bounds.height)
             end -= width + Metrics.textGap
         }
-        title.placeVertically(in: bounds, x: Metrics.rowInset, width: end - Metrics.rowInset)
+        var titleWidth = end - Metrics.rowInset
+        if let ending {
+            // Only an ending that is longer than the row is cut.
+            let width = min(ending.fittingSize.width.rounded(.up), titleWidth)
+            titleWidth = min(title.fittingSize.width.rounded(.up), titleWidth - width)
+            ending.placeVertically(in: bounds, x: Metrics.rowInset + titleWidth, width: width)
+        }
+        title.placeVertically(in: bounds, x: Metrics.rowInset, width: titleWidth)
     }
 }
 

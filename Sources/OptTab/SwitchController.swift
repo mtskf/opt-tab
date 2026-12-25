@@ -187,14 +187,17 @@ final class SwitchController {
         let app = NSWorkspace.shared.frontmostApplication
         openPanel(
             titles: WindowCycler.titles(of: state.windows), appName: app?.localizedName ?? "",
-            icon: app?.icon, on: screen.visibleFrame)
+            bundleID: app?.bundleIdentifier, icon: app?.icon, on: screen.visibleFrame)
     }
 
     /// Not private, so that the tests can open the panel without reading another app's titles.
-    func openPanel(titles: [String], appName: String, icon: NSImage?, on screen: NSRect) {
+    func openPanel(
+        titles: [String], appName: String, bundleID: String?, icon: NSImage?, on screen: NSRect
+    ) {
         panel.prepare(
-            windows: SwitcherPanel.Window.list(of: state, titles: titles, isMinimised: \.isMinimised,
-                                                isFullScreen: \.isFullScreen),
+            windows: SwitcherPanel.Window.list(
+                of: state, titles: ShortTitle.list(of: titles, appName: appName, bundleID: bundleID),
+                isMinimised: \.isMinimised, isFullScreen: \.isFullScreen),
             appName: appName, icon: icon, selected: state.selectedIndex, on: screen)
         state.panelOpened(pointer: panel.pointerLocation)
         panel.present()

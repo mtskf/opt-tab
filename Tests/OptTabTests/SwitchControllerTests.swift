@@ -72,7 +72,10 @@ final class SwitchControllerTests {
     }
 
     /// A switch in `app`, with its panel open and the pointer at `pointer` on the screen.
-    private func openPanel(_ windows: [AppWindow]? = nil, pointer: NSPoint = .zero) throws {
+    private func openPanel(
+        _ windows: [AppWindow]? = nil, titles: [String]? = nil, appName: String = "Editor", bundleID: String? = nil,
+        pointer: NSPoint = .zero
+    ) throws {
         let windows = windows ?? self.windows
         let began = controller.state.begin(
             pid: app, windows: windows, focused: windows[0], direction: .next,
@@ -82,9 +85,9 @@ final class SwitchControllerTests {
             now: 1, optionDown: true, frontmostPID: app)
         #expect(shown == .showPanel)
         controller.panel.mouseLocation = { pointer }
-        let titles = ["Plan", "Budget"] + (3...20).map { "Window \($0)" }
+        let made = ["Plan", "Budget"] + (3...20).map { "Window \($0)" }
         controller.openPanel(
-            titles: Array(titles.prefix(windows.count)), appName: "Editor", icon: nil,
+            titles: titles ?? Array(made.prefix(windows.count)), appName: appName, bundleID: bundleID, icon: nil,
             on: NSRect(x: -30000, y: -30000, width: 1000, height: 800))
     }
 
@@ -147,6 +150,15 @@ final class SwitchControllerTests {
         try press("Budget")
         #expect(menus.isEmpty)
         #expect(!controller.panel.isOpen)
+        #expect(try await activations() == [windows[1]])
+    }
+
+    @Test func thePanelShowsShortTitlesAndTheRowsStillStandForTheirWindows() async throws {
+        try openPanel(
+            titles: ["Plan - Google Chrome – Me", "Budget - Google Chrome – Work"], appName: "Google Chrome",
+            bundleID: "com.google.Chrome")
+        _ = try view("Plan – Me, current window")
+        try press("Budget – Work")
         #expect(try await activations() == [windows[1]])
     }
 
@@ -214,7 +226,7 @@ final class SwitchControllerTests {
         #expect(try controller.begin(.next, pid: app))
         #expect(controller.state.tick(now: reads.time, optionDown: false, frontmostPID: app) == .showPanel)
         controller.openPanel(
-            titles: [], appName: "Editor", icon: nil,
+            titles: [], appName: "Editor", bundleID: nil, icon: nil,
             on: NSRect(x: -30000, y: -30000, width: 1000, height: 800))
     }
 
