@@ -91,6 +91,15 @@ import OptTabCore
                      png(of: panel(sample.app, fifteen, selected: selected).contentView))
             }
         }
+        // Long titles that share their start, with and without an ending that must stay whole.
+        let endings = SwitcherPanel()
+        endings.prepare(
+            windows: [(long, " – Anna"), (long, " (Incognito)"), (longJapanese, " – 仕事用"), ("Plan", " – 仕事用"),
+                      ("計画", " – Work"), (long, "")].enumerated().map { index, title in
+                .init(title: title.0, ending: title.1, isMinimised: index == 2, isCurrent: index == 0)
+            },
+            appName: sample.app, icon: icon, selected: 1, on: screen)
+        save("panel-endings-\(sample.language)", png(of: endings.contentView))
         // The comparison with a fresh panel also passes when both use the same fixed colours.
         // Measured share: 0.988 or more normally, 0.961 or less with a fixed text colour.
         let changed = changedShare(openImages[0], openImages[1])

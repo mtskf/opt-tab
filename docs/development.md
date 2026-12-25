@@ -58,7 +58,7 @@ registered. If it does not, watch the [log](#logs) while pressing ⌥⇥ in an a
 ## Manual tests
 
 Automated tests cover the selection logic, including one window, no window and the pointer, which windows of other
-Spaces are listed, with a stand-in app, the panel's rows, header, gear, scrolling and size, the menu
+Spaces are listed, with a stand-in app, the panel's rows, short titles, header, gear, scrolling and size, the menu
 item for the icon, what opening OptTab again does, and restoring and raising the test app's windows.
 They do not cover the keys, the mouse and the system settings below. Items 1 to 4 and the long list in 5
 were checked once with test windows on macOS 27.3, in dark mode, but only the arrows went through the
@@ -142,3 +142,7 @@ whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome,
     app: it closes at once. Press Esc in that app: it works as usual. Hold ⌥, press ⇥ and click the gear:
     the menu opens. Repeat the first step in an app whose windows are all minimised, with Include
     Minimised Windows off. If OptTab was in front, Finder comes back and no panel shows.
+20. Open the panel in an app with a title that is too long for its row: it is cut at its end. In Chrome with one
+    profile, the rows have neither the browser's name nor the profile. Open a window of a second profile: the
+    rows now end with the profiles, also after a long title. Open an Incognito window: its row says so. With
+    two cmux windows and with Obsidian, the rows do not have the app's name.

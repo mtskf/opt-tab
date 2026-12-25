@@ -158,7 +158,8 @@ struct SwitcherPanelTests {
         #expect(began)
         panel.prepare(
             windows: SwitcherPanel.Window.list(
-                of: state, titles: state.windows, isMinimised: { $0 == "c" }, isFullScreen: { $0 == "d" }),
+                of: state, titles: state.windows.map { ShortTitle(page: $0) }, isMinimised: { $0 == "c" },
+                isFullScreen: { $0 == "d" }),
             appName: "Editor", icon: nil, selected: state.selectedIndex, on: screen)
         #expect(rows.map { $0.accessibilityLabel() } == labels)
         #expect(marks.map { $0?.contentTintColor }
@@ -212,7 +213,6 @@ struct SwitcherPanelTests {
 
     /// Otherwise the text shifts, or is cut elsewhere, each time the selection moves.
     @Test func movingTheSelectionChangesNoTitle() {
-        let long = String(repeating: "A long title ", count: 20)
         prepare([(long, false), (long, true), (long, false)], hasCurrent: true)
         func looks() -> [String] {
             rows.map { row in
@@ -232,6 +232,58 @@ struct SwitcherPanelTests {
         prepare([("2026 - Budget", false), ("", false)])
         #expect(texts.contains("2026 - Budget"))
         #expect(texts.contains("Untitled window"))
+    }
+
+    private let long = String(repeating: "A long title ", count: 20)
+
+    /// Lays out one row and gives its title and its ending.
+    private func labels(title: String, ending: String, isCurrent: Bool = false) throws -> [NSTextField] {
+        panel.prepare(
+            windows: [.init(title: title, ending: ending, isMinimised: false, isCurrent: isCurrent)],
+            appName: "Editor", icon: nil, selected: 0, on: screen)
+        let labels = labels(in: rows[0])
+        try #require(labels.count == 2)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        return labels
+    }
+
+    @Test func aLongTitleIsCutAtItsEnd() {
+        prepare([(long, false)])
+        #expect(title(of: rows[0]).lineBreakMode == .byTruncatingTail)
+    }
+
+    @Test(arguments: [false, true])
+    func onlyTheTitleIsCutAndItsEndingStaysWhole(isCurrent: Bool) throws {
+        let labels = try labels(title: long, ending: " – Anna", isCurrent: isCurrent)
+        #expect(labels.map(\.stringValue) == [long, "– Anna"])
+        #expect(labels[0].frame.width < labels[0].fittingSize.width)
+        #expect(labels[1].frame.width >= labels[1].fittingSize.width)
+        #expect(labels[1].frame.minX >= labels[0].frame.maxX)
+        #expect(labels[0].font == labels[1].font)
+        let end = edges(of: labels[1]).right
+        #expect(end <= edges(of: rows[0]).right - 14)
+        if let mark = marks[0] { #expect(end < edges(of: mark).left) }
+    }
+
+    @Test(arguments: ["Plan", "計画"])
+    func anEndingFollowsAShortTitleOnTheSameLine(title: String) throws {
+        let labels = try labels(title: title, ending: " – Anna")
+        #expect(labels[0].frame.width >= labels[0].fittingSize.width)
+        #expect(labels[1].frame.minX == labels[0].frame.maxX)
+        let baselines = labels.map { $0.frame.maxY - $0.firstBaselineOffsetFromTop }
+        #expect(baselines[0] == baselines[1])
+    }
+
+    /// Longer than the row itself.
+    @Test func anEndingNeverLeavesTheRow() throws {
+        let labels = try labels(title: "Plan", ending: " – \(long)")
+        #expect(labels[0].frame.width >= 0)
+        #expect(edges(of: labels[1]).right <= edges(of: rows[0]).right - 14)
+    }
+
+    @Test func voiceOverReadsTheEndingWithTheTitle() throws {
+        _ = try labels(title: "Plan", ending: " – Anna", isCurrent: true)
+        #expect(rows[0].accessibilityLabel() == "Plan – Anna, current window")
     }
 
     /// One line in the place of a title, and nothing that looks like a selection or can be pressed but the gear.
