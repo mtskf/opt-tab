@@ -82,7 +82,7 @@ public final class SwitcherPanel: NSPanel {
     public var onScroll: (() -> Void)?
     /// The gear was pressed. Gets the place for the top right corner of a menu, on the screen.
     public var onSettings: ((NSPoint) -> Void)?
-    /// False as soon as the panel is dismissed, while it still fades out.
+    /// False as soon as the panel is dismissed, even if it is still on the screen because it fades out.
     public private(set) var isOpen = false
 
     private typealias Metrics = Design.Panel
@@ -255,18 +255,24 @@ public final class SwitcherPanel: NSPanel {
         fade(to: 1, duration: Design.Motion.fadeIn)
     }
 
-    /// Fades out and then forgets what it showed. The caller does not wait for the fade.
-    public func dismiss() {
+    /// Closes an open panel and forgets what it showed, after a fade that the caller does not wait for. Without the
+    /// fade, the panel is off the screen when this returns. Does nothing if the panel is already fading out.
+    public func dismiss(animated: Bool = true) {
         guard isOpen else { return }
         isOpen = false
+        guard animated else { return clear() }
         fade(to: 0, duration: Design.Motion.fadeOut) { [weak self] in
             // A new switch may have opened the panel again in the meantime.
             guard let self, !isOpen else { return }
-            orderOut(nil)
-            removeRows()
-            appIcon.image = nil
-            appName.stringValue = ""
+            clear()
         }
+    }
+
+    private func clear() {
+        orderOut(nil)
+        removeRows()
+        appIcon.image = nil
+        appName.stringValue = ""
     }
 
     private func fade(to alpha: CGFloat, duration: TimeInterval, then: (() -> Void)? = nil) {

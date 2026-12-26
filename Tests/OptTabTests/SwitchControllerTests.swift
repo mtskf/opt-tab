@@ -19,10 +19,16 @@ final class SwitchControllerTests {
     private let hotkeys = RecordedHotkeys()
     private let activated = OSAllocatedUnfairLock(initialState: [AppWindow]())
     private var menus: [NSPoint] = []
+    /// Whether the panel was still on the screen when each menu was asked for.
+    private var panelWasVisible: [Bool] = []
     private var target: NSRunningApplication?
-    private lazy var controller = SwitchController(
+    private lazy var controller: SwitchController = SwitchController(
         targetApp: { [weak self] in self?.target }, showGuide: { _, _ in }, appAnswered: { _ in },
-        showMenu: { [weak self] in self?.menus.append($0) },
+        showMenu: { [weak self] in
+            guard let self else { return }
+            menus.append($0)
+            panelWasVisible.append(controller.panel.isVisible)
+        },
         makeHotkeys: { [hotkeys] in hotkeys.press = $0; return hotkeys },
         isAllowed: { _ in true },
         activate: { [activated, hang] window in
@@ -156,7 +162,9 @@ final class SwitchControllerTests {
         controller.panel.dismiss()
     }
 
-    private func view(_ label: String) throws -> NSView {
+    private func view(_ label: String) throws -> NSView { try #require(find(label)) }
+
+    private func find(_ label: String) -> NSView? {
         func find(in view: NSView?) -> NSView? {
             for child in view?.subviews ?? [] {
                 if child.accessibilityLabel() == label { return child }
@@ -164,7 +172,7 @@ final class SwitchControllerTests {
             }
             return nil
         }
-        return try #require(find(in: controller.panel.contentView))
+        return find(in: controller.panel.contentView)
     }
 
     private func press(_ label: String) throws {
@@ -189,7 +197,43 @@ final class SwitchControllerTests {
         #expect(try await activations().isEmpty)
     }
 
-    /// Shows that the test above would notice a switch.
+    /// A fade would stand still behind the menu until that closes.
+    @Test func thePanelIsGoneBeforeTheGearAsksForTheMenu() throws {
+        try openPanel()
+        #expect(controller.panel.isVisible)
+        try press("Settings")
+        #expect(panelWasVisible == [false])
+        #expect(find("Budget") == nil)
+    }
+
+    /// Without the gear the panel fades, so it is still there just after it was closed.
+    @Test func escapeAndARowLetThePanelFade() throws {
+        try openPanel()
+        hotkeys.press(.cancel)
+        #expect(!controller.panel.isOpen)
+        #expect(controller.panel.isVisible)
+        try openPanel()
+        try press("Budget")
+        #expect(!controller.panel.isOpen)
+        #expect(controller.panel.isVisible)
+    }
+
+    @Test(arguments: [true, false])
+    func aSwitchRightAfterwardsKeepsItsPanelAndHasOnlyItsOwnRows(afterTheGear: Bool) async throws {
+        try openPanel()
+        if afterTheGear { try press("Settings") } else { hotkeys.press(.cancel) }
+        try openPanel(titles: ["Letter", "Notes"])
+        // Longer than the fade of the first panel.
+        try await settle()
+        #expect(controller.panel.isOpen)
+        #expect(controller.panel.isVisible)
+        _ = try view("Letter, current window")
+        _ = try view("Notes")
+        #expect(find("Budget") == nil)
+        close()
+    }
+
+    /// Shows that the gear's test would notice a switch.
     @Test func aRowSwitchesToItsWindowAndAsksForNoMenu() async throws {
         try openPanel()
         try press("Budget")

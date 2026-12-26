@@ -79,7 +79,8 @@ final class SwitchController {
         panel.onScroll = { [weak self] in self?.state.listScrolled() }
         panel.onSettings = { [weak self] corner in
             guard let self, state.openSettings() else { return }
-            finish(activating: nil)
+            // The menu blocks, and a fade that a click started stands still until the menu closes.
+            finish(activating: nil, fading: false)
             self.showMenu(corner)
         }
     }
@@ -253,11 +254,11 @@ final class SwitchController {
         }
     }
 
-    private func finish(activating window: AppWindow?) {
+    private func finish(activating window: AppWindow?, fading: Bool = true) {
         timer?.invalidate()
         timer = nil
         hotkeys?.setPanelKeysEnabled(false)
-        panel.dismiss()
+        panel.dismiss(animated: fading)
         // The switch below waits in the same queue.
         folderReading?.cancel()
         folderReading = nil
