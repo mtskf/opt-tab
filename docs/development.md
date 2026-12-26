@@ -18,7 +18,7 @@ and is not part of the app. It also has:
 The full screen test takes over the screen for about 20 seconds.
 
 Rendering also checks that the panel follows a light or dark mode change and looks different in the
-two modes, that VoiceOver gets the panel's texts in both languages, that the guide's headline, message
+two modes, that VoiceOver gets the panel's texts in both languages, that the place of a Finder folder follows its title, that the guide's headline, message
 and main button are translated, that no text of the guide is cut off or covered, and that its text and
 main button stay in place from slide to slide. It fails if an image cannot be drawn. Glass is drawn as
 a flat fill in these images, so they do not show how translucent the panel is on screen.
@@ -58,7 +58,7 @@ registered. If it does not, watch the [log](#logs) while pressing ⌥⇥ in an a
 ## Manual tests
 
 Automated tests cover the selection logic, including one window, no window and the pointer, which windows of other
-Spaces are listed, with a stand-in app, the panel's rows, short titles, header, gear, scrolling and size, the menu
+Spaces are listed and where Finder's folders are, with stand-in apps, the panel's rows, short titles, header, gear, scrolling and size, the menu
 item for the icon, what opening OptTab again does, and restoring and raising the test app's windows.
 They do not cover the keys, the mouse and the system settings below. Items 1 to 4 and the long list in 5
 were checked once with test windows on macOS 27.3, in dark mode, but only the arrows went through the
@@ -146,3 +146,9 @@ whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome,
     profile, the rows have neither the browser's name nor the profile. Open a window of a second profile: the
     rows now end with the profiles, also after a long title. Open an Incognito window: its row says so. With
     two cmux windows and with Obsidian, the rows do not have the app's name.
+21. In Finder, show the path bar and open two folders with the same name in different places, one of them deep
+    in others. Hold ⌥ and press ⇥: each row gets the place of its folder in small grey text, and neither the rows nor
+    the selection move. Repeat with a file selected, with one window minimised, and with a search: the search
+    has only its title. With VoiceOver, the place is read after the title. Tap ⌥⇥ quickly, and separately
+    release ⌥ as soon as the panel shows: the switch is as quick as in another app. Hide the path bar: the rows
+    have only their titles.

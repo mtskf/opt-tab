@@ -26,7 +26,8 @@ final class SwitchControllerTests {
         makeHotkeys: { [hotkeys] in hotkeys.press = $0; return hotkeys },
         isAllowed: { _ in true },
         activate: { [activated] window in activated.withLock { $0.append(window) } },
-        readWindows: { [reads] pid, seen in try reads.read(pid, &seen) }, now: { [reads] in reads.time })
+        readWindows: { [reads] pid, seen in try reads.read(pid, &seen) },
+        readFolders: { [folders] in folders.read($0, $1, $2, $3) }, now: { [reads] in reads.time })
 
     /// Answers for the apps. Its clock moves only while a read runs.
     private final class Reads: @unchecked Sendable {
@@ -51,6 +52,26 @@ final class SwitchControllerTests {
     }
 
     private let reads = Reads()
+
+    /// Stands in for reading Finder's path bars. Holds its answers back while the test says so.
+    private final class Folders: Sendable {
+        /// The titles that each read was given.
+        let titles = OSAllocatedUnfairLock(initialState: [[String]]())
+        let wasCancelled = OSAllocatedUnfairLock(initialState: false)
+        let gate = DispatchSemaphore(value: 0)
+
+        func read(
+            _ windows: [AppWindow], _ titles: [String], _ isCancelled: () -> Bool, _ found: (Int, String) -> Void
+        ) {
+            #expect(!Thread.isMainThread)
+            self.titles.withLock { $0.append(titles) }
+            gate.wait()
+            wasCancelled.withLock { $0 = isCancelled() }
+            for index in windows.indices { found(index, "~/Folder \(index)") }
+        }
+    }
+
+    private let folders = Folders()
 
     /// The app that the user came from, while OptTab is in front.
     private final class AppBehind: NSRunningApplication, @unchecked Sendable {
@@ -217,6 +238,64 @@ final class SwitchControllerTests {
         }
         let first = [AXUIElementCreateApplication(one * 1000 + 1)], second = [AXUIElementCreateApplication(two * 1000 + 2)]
         #expect(reads.seen == [[], [], first, second])
+    }
+
+    // MARK: Folders of Finder windows
+
+    private func openFinderPanel() throws {
+        try openPanel(titles: ["Plan", "Plan"], appName: "Finder", bundleID: "com.apple.finder")
+    }
+
+    /// The folders are read on another queue and shown on the main one.
+    private func settle() async throws { try await Task.sleep(for: .milliseconds(200)) }
+
+    @Test func finderRowsGetTheirFoldersAfterThePanelOpenedAndTheSelectionStays() async throws {
+        try openFinderPanel()
+        #expect(controller.panel.isOpen)
+        let place = try middle(of: "Plan")
+        _ = try view("Plan, current window")
+        folders.gate.signal()
+        try await settle()
+        _ = try view("Plan, in ~/Folder 0, current window")
+        #expect(try view("Plan, in ~/Folder 1").isAccessibilitySelected())
+        #expect(try middle(of: "Plan, in ~/Folder 1") == place)
+        #expect(controller.state.selectedIndex == 1)
+        #expect(folders.titles.withLock { $0 } == [["Plan", "Plan"]])
+        close()
+    }
+
+    @Test(arguments: ["com.google.Chrome", nil]) func onlyFindersFoldersAreRead(bundleID: String?) async throws {
+        folders.gate.signal()
+        try openPanel(bundleID: bundleID)
+        try await settle()
+        #expect(folders.titles.withLock { $0 }.isEmpty)
+        close()
+    }
+
+    /// Another app can come to the front just before the panel opens. The panel still belongs to the app that the
+    /// windows are from, or a Finder in front would have the windows of the other app read.
+    @Test func thePanelIsAboutTheAppOfTheSwitchWhateverIsInFront() throws {
+        let behind = try #require(NSWorkspace.shared.runningApplications.first {
+            !$0.isActive && $0.processIdentifier > 0 && $0.bundleIdentifier != nil
+        })
+        reads.windows = windows
+        #expect(try controller.begin(.next, pid: behind.processIdentifier))
+        #expect(controller.switchedApp?.processIdentifier == behind.processIdentifier)
+        close()
+    }
+
+    /// The panel can already show another switch then.
+    @Test func foldersThatArriveAfterTheSwitchAreDropped() async throws {
+        try openFinderPanel()
+        try await settle()
+        hotkeys.press(.cancel)
+        try openPanel(titles: ["Budget", "Notes"])
+        folders.gate.signal()
+        try await settle()
+        #expect(folders.wasCancelled.withLock { $0 })
+        _ = try view("Budget, current window")
+        _ = try view("Notes")
+        close()
     }
 
     // MARK: No window

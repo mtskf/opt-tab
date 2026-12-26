@@ -36,6 +36,28 @@ A title that is too long for its row is cut at its end. A mark or profile after 
 is longer than the row by itself. So long titles that start alike can look the same, and a project's name at
 the end can be out of sight.
 
+### Folders in Finder
+
+Finder's titles are only the names of the folders. So in Finder each row also has, in small grey text after the
+title, the folder that contains it, with `~` for your home folder: `Plan  ~/Documents/2026`. It appears a moment after
+the panel, because reading it takes Finder a few milliseconds for each window, sometimes more. If there is
+not enough room, the start of the path is cut, and beside a very long title there is no path.
+
+OptTab reads it once for each switch, from the path bar at the bottom of the Finder window. A row has only its
+title if:
+
+- The path bar is hidden. Choose View > Show Path Bar in Finder.
+- The window shows no folder, such as search results or Recents, or the top of a disk. But if you select an item
+  there, and the window is called like a folder that the item is in, that folder's place is shown. For
+  example, a tag and a folder can both be called Work.
+- The path bar has the title twice in a row: a folder in one of the same name, or a selected item with the name
+  of its folder. The two look the same there.
+- OptTab knows the window only from the [Window menu](#windows-on-other-spaces).
+- Finder did not answer in time. The rows after that one then have none either.
+
+A list view can have open subfolders. If you select an item deep in one that has the name of the window's own
+folder, the path of that item is shown.
+
 ### Pointer
 
 The pointer selects a row only after it has moved a few points, so the row that happens to be under it

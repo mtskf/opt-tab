@@ -27,6 +27,17 @@ enum Design {
         /// Space between the text and the edge of its row. The header lines up with it.
         static let rowInset: CGFloat = 14
         static let titleSize: CGFloat = 16
+        /// Where the folder of a Finder window is, after its title.
+        static let folderSize: CGFloat = 13
+        static let folderGap: CGFloat = 8
+        /// Chosen although it is fainter than `secondaryAlpha`: next to the title, the path must stay in the
+        /// background. Measured without glass, on a plain and a selected row: 3.9 and 3.7:1 in light mode, 5.9 and
+        /// 4.2:1 in dark mode. The system does not make this colour stronger for Increase Contrast.
+        static func folderColor(increasesContrast: Bool = Design.increasesContrast) -> NSColor {
+            increasesContrast ? .labelColor : .secondaryLabelColor
+        }
+        /// With less room than this, only the title is shown: a few letters of a path tell nothing.
+        static let folderMinimumWidth: CGFloat = 48
         /// The square around the gear that can be pressed.
         static let settingsTarget: CGFloat = 28
         /// Between a text and the icon at the right edge.

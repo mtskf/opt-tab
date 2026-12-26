@@ -44,18 +44,34 @@ import OptTabCore
     }
     let long = "A long made-up document title that does not fit on one line of the panel - project - Editor"
     let longJapanese = "架空の資料 とても長い日本語のウィンドウ名で一行には収まらないもの - 確認待ちの下書き.md"
-    let samples: [(language: String, app: String, windows: [(String, Kind)], spoken: [String], noWindows: String)] = [
+    typealias Folder = (title: String, place: String?, kind: Kind)
+    let samples: [(
+        language: String, app: String, windows: [(String, Kind)], spoken: [String], noWindows: String,
+        folders: [Folder], spokenFolder: String
+    )] = [
         (language: "en", app: "Editor", windows: [
             ("2026 - Budget", .open), ("2025 - Budget", .open), (long, .fullScreen), (long, .minimised),
             ("", .minimised),
         ], spoken: ["Settings", "2026 - Budget, current window", "\(long), full screen", "Untitled window, minimised"],
-         noWindows: "No open windows"),
+         noWindows: "No open windows",
+         folders: [
+            ("Documents", "~/Projects/Garden", .open), ("Documents", "~", .open),
+            ("Documents", "~/Projects/A long folder name/Another long folder name/2026/Contracts", .fullScreen),
+            ("A folder with quite a long name for a row", "~/Projects/Garden/2026/Contracts", .minimised),
+            (long, "~/Projects/Garden", .open), ("Searching “Budget”", nil, .open), ("Applications", "/", .open),
+         ], spokenFolder: "Documents, in ~/Projects/Garden, current window"),
         (language: "ja", app: "表計算", windows: [
             ("2026 - 予算案", .open), ("2025 - 予算案", .open), (longJapanese, .fullScreen),
             (longJapanese, .minimised), ("", .minimised),
         ], spoken: ["設定", "2026 - 予算案、現在のウィンドウ", "\(longJapanese)、フルスクリーン",
                     "名称未設定ウィンドウ、最小化中"],
-         noWindows: "開いているウィンドウはありません"),
+         noWindows: "開いているウィンドウはありません",
+         folders: [
+            ("書類", "~/Dev/庭の計画", .open), ("書類", "~", .open),
+            ("書類", "~/Dev/とても長い名前のフォルダ/もうひとつの長い名前のフォルダ/架空の取引先/2026/契約書", .fullScreen),
+            ("一行の半分より長い名前を持つ架空のフォルダ", "~/Dev/庭の計画/2026/契約書", .minimised),
+            (longJapanese, "~/Dev/庭の計画", .open), ("“予算”を検索中", nil, .open), ("アプリケーション", "/", .open),
+         ], spokenFolder: "書類、場所は ~/Dev/庭の計画、現在のウィンドウ"),
     ]
 
     for sample in samples {
@@ -85,6 +101,15 @@ import OptTabCore
             let texts = empty.contentView.map { textViews(in: $0).map(\.view.stringValue) } ?? []
             check("the panel without windows says so in \(sample.language)",
                   texts == [sample.app, sample.noWindows], "\(texts)")
+            // Finder windows, with the places that a real switch adds after the panel has opened.
+            let folders = panel("Finder", sample.folders.map { ($0.title, $0.kind) }, selected: 1)
+            for (index, folder) in sample.folders.enumerated() {
+                if let place = folder.place { folders.showFolder(place, at: index) }
+            }
+            save("panel-finder-\(sample.language)-\(name)", png(of: folders.contentView))
+            let spokenFolder = accessibilityLabels(in: folders.contentView)
+            check("VoiceOver reads the place of a folder in \(sample.language)",
+                  spokenFolder.contains(sample.spokenFolder), sample.spokenFolder)
             let fifteen = (1...15).map { ("\($0) - \(sample.windows[($0 - 1) % 4].0)", $0 % 4 == 0 ? Kind.minimised : .open) }
             for selected in [3, 14] {
                 save("panel-15-\(sample.language)-\(name)-row-\(selected + 1)",

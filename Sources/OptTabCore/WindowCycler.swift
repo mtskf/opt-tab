@@ -271,6 +271,60 @@ public enum WindowCycler {
         return titles
     }
 
+    /// Finds out where the folders of Finder windows are, and reports each place as soon as it is known. `titles`
+    /// are the whole titles of the windows. Stops at the first time-out, and before the next request once
+    /// `isCancelled` says so. Places are never logged.
+    public static func readFolders(
+        of windows: [AppWindow], titles: [String], isCancelled: () -> Bool, found: (_ index: Int, _ place: String) -> Void
+    ) {
+        readFolders(of: windows, titles: titles, isCancelled: isCancelled, reader: .system, found: found)
+    }
+
+    static func readFolders(
+        of windows: [AppWindow], titles: [String], isCancelled: () -> Bool, reader: Reader,
+        home: String = NSHomeDirectory(), found: (_ index: Int, _ place: String) -> Void
+    ) {
+        func read(_ element: AXUIElement, _ name: String) throws -> CFTypeRef? {
+            if isCancelled() { throw CancellationError() }
+            return try attribute(element, name, reader)
+        }
+        func children(_ element: AXUIElement, _ role: String) throws -> [AXUIElement] {
+            try (read(element, kAXChildrenAttribute) as? [AXUIElement] ?? [])
+                .filter { try read($0, kAXRoleAttribute) as? String == role }
+        }
+        /// The folders and their names. Only the way to the path bar (seen on macOS 27.3), because looking through
+        /// the whole window is slow. Nil if a part of it cannot be read, because a gap could lead to a wrong place.
+        func pathBar(of window: AXUIElement) throws -> [(element: AXUIElement, name: String)]? {
+            for outer in try children(window, kAXSplitGroupRole) {
+                for inner in try children(outer, kAXSplitGroupRole) {
+                    for list in try children(inner, kAXListRole) {
+                        var folders: [(element: AXUIElement, name: String)] = []
+                        for item in try read(list, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+                            guard let role = try read(item, kAXRoleAttribute) as? String else { return nil }
+                            guard role == kAXStaticTextRole else { continue }
+                            guard let name = try read(item, kAXValueAttribute) as? String else { return nil }
+                            folders.append((item, name))
+                        }
+                        return folders
+                    }
+                }
+            }
+            return nil
+        }
+        for (index, (window, title)) in zip(windows, titles).enumerated()
+        where window.menuTitle == nil && !title.isEmpty {
+            do {
+                guard let folders = try pathBar(of: window.element),
+                      let parent = FolderPlace.parent(of: title, in: folders.map(\.name)),
+                      let url = try read(folders[parent].element, kAXURLAttribute) as? URL,
+                      let place = FolderPlace.text(for: url, home: home) else { continue }
+                found(index, place)
+            } catch {
+                return
+            }
+        }
+    }
+
     /// Restores the window if it is minimised, then makes it main and raises it, which also moves to its Space.
     /// For a window that only the Window menu knows, presses its item, without opening the menu.
     @discardableResult

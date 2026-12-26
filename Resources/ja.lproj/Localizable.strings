@@ -1,6 +1,7 @@
 /* System Settings names match the Japanese names in macOS. */
 "Untitled window" = "名称未設定ウィンドウ";
 "No open windows" = "開いているウィンドウはありません";
+"%1$@, in %2$@" = "%1$@、場所は %2$@";
 "%@, minimised" = "%@、最小化中";
 "%@, current window" = "%@、現在のウィンドウ";
 "%@, full screen" = "%@、フルスクリーン";
