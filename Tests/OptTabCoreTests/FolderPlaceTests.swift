@@ -32,11 +32,14 @@ struct FolderPlaceTests {
         // The folder with a selected item of its name, or a folder in one of its name.
         ("Plan", ["Disk", "Plan", "Plan"], nil),
         ("Plan", ["Disk", "Plan", "Plan", "a.txt"], nil),
+        ("Plan", ["Disk", "Plan", "Plan", "Sub", "Plan"], nil),
         // The disk itself has no parent.
         ("Disk", ["Disk"], nil),
         ("Disk", ["Disk", "a.txt"], nil),
         // Search results and Recents show the path of the selected file.
         ("Recents", ["Disk", "Users", "a.txt"], nil),
+        // A tag window called like the folder of the selected file looks the same as that folder.
+        ("Work", ["Disk", "anna", "Work", "a.txt"], 1),
         ("Plan", [], nil),
         ("", ["Disk", ""], nil),
     ] as [(String, [String], Int?)])
@@ -80,6 +83,17 @@ struct FolderPlaceTests {
                 element: element(kAXWindowRole, [:], [
                     element(kAXToolbarRole), element(kAXSplitGroupRole, [:], [element(kAXScrollAreaRole)] + parts),
                 ]), isMinimised: false)
+        }
+
+        /// Makes one attribute of a folder in the path bar unreadable.
+        func forget(_ name: String, ofFolder index: Int, in window: AppWindow) {
+            func children(_ element: AXUIElement, _ role: String) -> [AXUIElement] {
+                (attributes[element]?[kAXChildrenAttribute] as? [AXUIElement] ?? [])
+                    .filter { attributes[$0]?[kAXRoleAttribute] as? String == role }
+            }
+            let folders = children(window.element, kAXSplitGroupRole).flatMap { children($0, kAXSplitGroupRole) }
+                .flatMap { children($0, kAXListRole) }.flatMap { children($0, kAXStaticTextRole) }
+            attributes[folders[index]]?[name] = nil
         }
 
         var reader: WindowCycler.Reader {
@@ -129,6 +143,20 @@ struct FolderPlaceTests {
         finder.hanging = windows[1].element
         #expect(read(windows, ["Plan", "Plan", "Plan"], from: finder) == [0: "/Users"])
         #expect(finder.requests.last?.element == windows[1].element)
+    }
+
+    /// A path with a gap could lead to a wrong place. In the first window, the selected item has the name of the
+    /// folder; in the second, "Dev" is missing.
+    @Test(arguments: [kAXValueAttribute, kAXRoleAttribute])
+    func aPathBarThatWasOnlyPartlyReadGivesNoPlace(attribute: String) {
+        let finder = FakeFinder()
+        let windows = [
+            finder.window(["/", "Users", "Plan", "Plan"]), finder.window(["/", "Users", "Dev", "Plan"]),
+            finder.window(["/", "Users", "Plan"]),
+        ]
+        finder.forget(attribute, ofFolder: 3, in: windows[0])
+        finder.forget(attribute, ofFolder: 2, in: windows[1])
+        #expect(read(windows, ["Plan", "Plan", "Plan"], from: finder) == [2: "/Users"])
     }
 
     /// The switch to the chosen window waits in the same queue.

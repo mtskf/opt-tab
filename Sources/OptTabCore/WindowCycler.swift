@@ -292,24 +292,31 @@ public enum WindowCycler {
             try (read(element, kAXChildrenAttribute) as? [AXUIElement] ?? [])
                 .filter { try read($0, kAXRoleAttribute) as? String == role }
         }
-        /// Only the way to the path bar (seen on macOS 27.3), because looking through the whole window is slow.
-        func pathBar(of window: AXUIElement) throws -> [AXUIElement] {
+        /// The folders and their names. Only the way to the path bar (seen on macOS 27.3), because looking through
+        /// the whole window is slow. Nil if a part of it cannot be read, because a gap could lead to a wrong place.
+        func pathBar(of window: AXUIElement) throws -> [(element: AXUIElement, name: String)]? {
             for outer in try children(window, kAXSplitGroupRole) {
                 for inner in try children(outer, kAXSplitGroupRole) {
                     for list in try children(inner, kAXListRole) {
-                        return try children(list, kAXStaticTextRole)
+                        var folders: [(element: AXUIElement, name: String)] = []
+                        for item in try read(list, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+                            guard let role = try read(item, kAXRoleAttribute) as? String else { return nil }
+                            guard role == kAXStaticTextRole else { continue }
+                            guard let name = try read(item, kAXValueAttribute) as? String else { return nil }
+                            folders.append((item, name))
+                        }
+                        return folders
                     }
                 }
             }
-            return []
+            return nil
         }
         for (index, (window, title)) in zip(windows, titles).enumerated()
         where window.menuTitle == nil && !title.isEmpty {
             do {
-                let items = try pathBar(of: window.element)
-                let names = try items.map { try read($0, kAXValueAttribute) as? String ?? "" }
-                guard let parent = FolderPlace.parent(of: title, in: names),
-                      let url = try read(items[parent], kAXURLAttribute) as? URL,
+                guard let folders = try pathBar(of: window.element),
+                      let parent = FolderPlace.parent(of: title, in: folders.map(\.name)),
+                      let url = try read(folders[parent].element, kAXURLAttribute) as? URL,
                       let place = FolderPlace.text(for: url, home: home) else { continue }
                 found(index, place)
             } catch {

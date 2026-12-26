@@ -272,6 +272,18 @@ final class SwitchControllerTests {
         close()
     }
 
+    /// Another app can come to the front just before the panel opens. The panel still belongs to the app that the
+    /// windows are from, or a Finder in front would have the windows of the other app read.
+    @Test func thePanelIsAboutTheAppOfTheSwitchWhateverIsInFront() throws {
+        let behind = try #require(NSWorkspace.shared.runningApplications.first {
+            !$0.isActive && $0.processIdentifier > 0 && $0.bundleIdentifier != nil
+        })
+        reads.windows = windows
+        #expect(try controller.begin(.next, pid: behind.processIdentifier))
+        #expect(controller.switchedApp?.processIdentifier == behind.processIdentifier)
+        close()
+    }
+
     /// The panel can already show another switch then.
     @Test func foldersThatArriveAfterTheSwitchAreDropped() async throws {
         try openFinderPanel()

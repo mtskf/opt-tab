@@ -312,7 +312,7 @@ struct SwitcherPanelTests {
         #expect(labels[1].frame.width >= labels[1].fittingSize.width)
         #expect(labels[1].font == .systemFont(ofSize: Design.Panel.folderSize))
         #expect(Design.Panel.folderSize < Design.Panel.titleSize)
-        #expect(labels[1].textColor == .secondaryLabelColor)
+        #expect(labels[1].textColor == (Design.increasesContrast ? .labelColor : .secondaryLabelColor))
         let baselines = labels.map { $0.frame.maxY - $0.firstBaselineOffsetFromTop }
         #expect(abs(baselines[0] - baselines[1]) <= 0.5)
     }
@@ -339,9 +339,11 @@ struct SwitcherPanelTests {
     @Test func voiceOverReadsTheFolderAfterTheTitle() {
         panel.prepare(
             windows: [
-                .init(title: "Plan", isMinimised: false, isCurrent: true, folder: "~"),
-                .init(title: "Plan", isMinimised: true, isCurrent: false, folder: place),
+                .init(title: "Plan", isMinimised: false, isCurrent: true),
+                .init(title: "Plan", isMinimised: true, isCurrent: false),
             ], appName: "Finder", icon: nil, selected: 0, on: screen)
+        panel.showFolder("~", at: 0)
+        panel.showFolder(place, at: 1)
         #expect(rows.map { $0.accessibilityLabel() }
             == ["Plan, in ~, current window", "Plan, in ~/Dev/kimusubi, minimised"])
         #expect(labels(in: rows[0]).allSatisfy { !$0.isAccessibilityElement() })

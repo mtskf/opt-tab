@@ -22,7 +22,8 @@ public struct SwitchState<Window: Equatable> {
     public private(set) var hasCurrent = false
     /// The app has no window to show, and the panel says so. Nothing can be selected then.
     private var hasNoWindows = false
-    private var pid: pid_t = 0
+    /// The app that the windows are from.
+    public private(set) var pid: pid_t = 0
     private var startedAt: TimeInterval = 0
     private var isShown = false
     private var shownAt: TimeInterval = 0

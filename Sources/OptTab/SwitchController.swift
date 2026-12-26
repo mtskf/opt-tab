@@ -193,9 +193,13 @@ final class SwitchController {
         }
     }
 
+    /// The app that the windows of the switch are from. Not asked again from the system as the front app, which
+    /// can be another one by now. Not private, for the tests.
+    var switchedApp: NSRunningApplication? { NSRunningApplication(processIdentifier: state.pid) }
+
     private func showPanel() {
         guard let screen = NSScreen.main else { return }
-        let app = NSWorkspace.shared.frontmostApplication
+        let app = switchedApp
         openPanel(
             titles: WindowCycler.titles(of: state.windows), appName: app?.localizedName ?? "",
             bundleID: app?.bundleIdentifier, icon: app?.icon, on: screen.visibleFrame)

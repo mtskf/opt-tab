@@ -47,7 +47,9 @@ OptTab reads it once for each switch, from the path bar at the bottom of the Fin
 title if:
 
 - The path bar is hidden. Choose View > Show Path Bar in Finder.
-- The window shows no folder, such as search results or Recents, or the top of a disk.
+- The window shows no folder, such as search results or Recents, or the top of a disk. But if you select an item
+  there, and the window is called like a folder that the item is in, that folder's place is shown. For
+  example, a tag and a folder can both be called Work.
 - The path bar has the title twice in a row: a folder in one of the same name, or a selected item with the name
   of its folder. The two look the same there.
 - OptTab knows the window only from the [Window menu](#windows-on-other-spaces).

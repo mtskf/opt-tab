@@ -12,19 +12,17 @@ public final class SwitcherPanel: NSPanel {
         let isFullScreen: Bool
         /// The window the user is on, whatever is selected.
         let isCurrent: Bool
-        /// Where the folder of a Finder window is, if that is known.
+        /// Where the folder of a Finder window is. Known only after the panel has opened: see `showFolder`.
         var folder: String?
 
         public init(
-            title: String, ending: String = "", isMinimised: Bool, isFullScreen: Bool = false, isCurrent: Bool,
-            folder: String? = nil
+            title: String, ending: String = "", isMinimised: Bool, isFullScreen: Bool = false, isCurrent: Bool
         ) {
             self.title = title.isEmpty ? L10n.text("Untitled window") : title
             self.ending = ending
             self.isMinimised = isMinimised
             self.isFullScreen = isFullScreen
             self.isCurrent = isCurrent
-            self.folder = folder
         }
 
         /// What VoiceOver reads for the row.
@@ -405,7 +403,6 @@ private final class RowView: PressableView {
             view.setAccessibilityElement(false)
             addSubview(view)
         }
-        if let place = item.folder { showFolder(place) }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -413,7 +410,7 @@ private final class RowView: PressableView {
     func showFolder(_ place: String) {
         folder?.removeFromSuperview()
         let label = NSTextField.label(place, size: Metrics.folderSize)
-        label.textColor = .secondaryLabelColor
+        label.textColor = Metrics.folderColor
         // The end of a path tells folders apart.
         label.lineBreakMode = .byTruncatingHead
         label.usesSingleLineMode = true
