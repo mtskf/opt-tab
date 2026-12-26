@@ -33,9 +33,10 @@ final class SwitchController {
     private let readWindows: ReadWindows
     private let readFolders: ReadFolders
     private let now: () -> TimeInterval
-    /// Off the main thread, so that a slow app cannot freeze the panel's fade.
-    /// Serial, so that a new switch sees the result of the last one.
-    private let accessibility = DispatchQueue(label: "local.opttab.accessibility", qos: .userInteractive)
+    /// Off the main thread, so that a slow app cannot freeze the panel's fade. One serial queue for each app, so
+    /// that a new switch sees the result of the last one there, but does not wait for another app that hangs.
+    /// Between apps there is no order: a switch in an app that hung can take effect after a later one elsewhere.
+    private var accessibility: [pid_t: DispatchQueue] = [:]
 
     var hotkeysRegistered: Bool { hotkeys?.isRegistered ?? false }
 
@@ -81,6 +82,13 @@ final class SwitchController {
             finish(activating: nil)
             self.showMenu(corner)
         }
+    }
+
+    private func accessibility(of pid: pid_t) -> DispatchQueue {
+        if let queue = accessibility[pid] { return queue }
+        let queue = DispatchQueue(label: "local.opttab.accessibility", qos: .userInteractive)
+        accessibility[pid] = queue
+        return queue
     }
 
     private func handle(_ action: HotkeyManager.Action) {
@@ -140,7 +148,7 @@ final class SwitchController {
         // Counted from the key press, so that a slow answer does not also delay the panel.
         let startedAt = now()
         var seen = seenWindows[pid] ?? []
-        let windows = try accessibility.sync { try readWindows(pid, &seen) }
+        let windows = try accessibility(of: pid).sync { try readWindows(pid, &seen) }
         seenWindows = seenWindows.filter { NSRunningApplication(processIdentifier: $0.key) != nil }
         seenWindows[pid] = seen
         return state.begin(
@@ -231,7 +239,7 @@ final class SwitchController {
     private func addFolders(titles: [String]) {
         let reading = FolderReading()
         folderReading = reading
-        accessibility.async { [weak self, readFolders, windows = state.windows] in
+        accessibility(of: state.pid).async { [weak self, readFolders, windows = state.windows] in
             readFolders(windows, titles, { reading.isCancelled }) { index, place in
                 DispatchQueue.main.async {
                     // Checked here too: the panel can be closed, or show another switch, by now.
@@ -250,6 +258,6 @@ final class SwitchController {
         // The switch below waits in the same queue.
         folderReading?.cancel()
         folderReading = nil
-        if let window { accessibility.async { [activate] in activate(window) } }
+        if let window { accessibility(of: state.pid).async { [activate] in activate(window) } }
     }
 }

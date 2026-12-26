@@ -131,6 +131,10 @@ nothing, or lists only the windows of this Space, or the panel shows the remaini
 titles. An app that answers slowly can still hold OptTab up for longer, because each request has its own
 limit.
 
+A switch to a window usually goes on after a time-out, so the window can still come to the front later, once the
+app answers again. The next switch in the same app waits until the requests of the last one are over, usually
+for up to about 3 seconds. A switch in another app does not wait for them.
+
 ## The guide
 
 The guide has two slides about using OptTab and one about the permission. It stays above other windows
