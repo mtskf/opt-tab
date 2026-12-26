@@ -25,7 +25,10 @@ final class SwitchControllerTests {
         showMenu: { [weak self] in self?.menus.append($0) },
         makeHotkeys: { [hotkeys] in hotkeys.press = $0; return hotkeys },
         isAllowed: { _ in true },
-        activate: { [activated] window in activated.withLock { $0.append(window) } },
+        activate: { [activated, hang] window in
+            hang.wait(for: window)
+            activated.withLock { $0.append(window) }
+        },
         readWindows: { [reads] pid, seen in try reads.read(pid, &seen) },
         readFolders: { [folders] in folders.read($0, $1, $2, $3) }, now: { [reads] in reads.time })
 
@@ -36,12 +39,15 @@ final class SwitchControllerTests {
         var windows: [AppWindow] = []
         var isComplete = true
         var error: WindowCycler.ReadError?
+        /// Runs at the start of each read.
+        var onRead: () -> Void = {}
         /// What each read was given.
         var seen: [[AXUIElement]] = []
 
         func read(
             _ pid: pid_t, _ seen: inout [AXUIElement]
         ) throws -> WindowCycler.Reading {
+            onRead()
             self.seen.append(seen)
             time += duration
             // A reference that tells the apps and the reads apart.
@@ -52,6 +58,22 @@ final class SwitchControllerTests {
     }
 
     private let reads = Reads()
+
+    /// Holds up the switch to one window until the test lets it end, as an app that hangs does.
+    private final class Hang: @unchecked Sendable {
+        var window: AppWindow?
+        let began = DispatchSemaphore(value: 0), end = DispatchSemaphore(value: 0)
+        /// Whether the test had to be rescued: nothing let the switch end.
+        let timedOut = OSAllocatedUnfairLock(initialState: false)
+
+        func wait(for window: AppWindow) {
+            guard window == self.window else { return }
+            began.signal()
+            if end.wait(timeout: .now() + 2) == .timedOut { timedOut.withLock { $0 = true } }
+        }
+    }
+
+    private let hang = Hang()
 
     /// Stands in for reading Finder's path bars. Holds its answers back while the test says so.
     private final class Folders: Sendable {
@@ -238,6 +260,33 @@ final class SwitchControllerTests {
         }
         let first = [AXUIElementCreateApplication(one * 1000 + 1)], second = [AXUIElementCreateApplication(two * 1000 + 2)]
         #expect(reads.seen == [[], [], first, second])
+    }
+
+    private func hangInASwitch() throws {
+        reads.windows = windows
+        hang.window = windows[1]
+        #expect(try controller.begin(.next, pid: app))
+        controller.tick(optionDown: false, frontmostPID: app)
+        try #require(hang.began.wait(timeout: .now() + 2) == .success)
+    }
+
+    /// Only the read of the other app lets the first switch end, so it must not wait for it.
+    @Test func aSwitchDoesNotWaitForTheLastOneInAnotherApp() throws {
+        try hangInASwitch()
+        reads.onRead = { [hang] in hang.end.signal() }
+        #expect(try controller.begin(.next, pid: app + 1))
+        #expect(!hang.timedOut.withLock { $0 })
+        close()
+    }
+
+    @Test func aSwitchSeesTheResultOfTheLastOneInTheSameApp() throws {
+        try hangInASwitch()
+        var before: [AppWindow] = []
+        reads.onRead = { [activated] in before = activated.withLock { $0 } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { [hang] in hang.end.signal() }
+        #expect(try controller.begin(.next, pid: app))
+        #expect(before == [windows[1]])
+        close()
     }
 
     // MARK: Folders of Finder windows
