@@ -27,6 +27,9 @@ enum Design {
         /// Space between the text and the edge of its row. The header lines up with it.
         static let rowInset: CGFloat = 14
         static let titleSize: CGFloat = 16
+        /// Before the title of a private browser window.
+        static let incognitoSize: CGFloat = 16
+        static let incognitoGap: CGFloat = 4
         /// Where the folder of a Finder window is, after its title.
         static let folderSize: CGFloat = 13
         static let folderGap: CGFloat = 8

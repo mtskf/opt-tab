@@ -16,6 +16,48 @@ public enum Glyph {
         return image
     }
 
+    /// Lucide's "hat-glasses", for a private browser window. A template image. Its licence is in
+    /// THIRD-PARTY-NOTICES.txt, which the build script puts into the app.
+    static func incognitoImage(side: CGFloat) -> NSImage {
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.scaleBy(x: rect.width / 24, y: rect.height / 24)
+            context.addPath(hatAndGlasses)
+            context.setLineWidth(2)
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            context.setStrokeColor(.black)
+            context.strokePath()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    /// The lines of the original, on its grid of 24 with y pointing down.
+    private static var hatAndGlasses: CGPath {
+        let path = CGMutablePath()
+        // The bridge of the glasses.
+        path.move(to: CGPoint(x: 14, y: 18))
+        path.addShortArc(to: CGPoint(x: 10, y: 18), radius: 2, clockwise: false)
+        // The hat, from its right side to its left.
+        path.move(to: CGPoint(x: 19, y: 11))
+        path.addLine(to: CGPoint(x: 16.89, y: 4.343))
+        path.addShortArc(to: CGPoint(x: 14.138, y: 3.195), radius: 2, clockwise: false)
+        path.addLine(to: CGPoint(x: 12.862, y: 3.805))
+        path.addShortArc(to: CGPoint(x: 12, y: 4), radius: 2, clockwise: true)
+        path.addLine(to: CGPoint(x: 8.5, y: 4))
+        path.addShortArc(to: CGPoint(x: 6.575, y: 5.456), radius: 2, clockwise: false)
+        path.addLine(to: CGPoint(x: 5, y: 11))
+        // Its brim.
+        path.move(to: CGPoint(x: 2, y: 11))
+        path.addLine(to: CGPoint(x: 22, y: 11))
+        // The glasses.
+        path.addEllipse(in: CGRect(x: 14, y: 15, width: 6, height: 6))
+        path.addEllipse(in: CGRect(x: 4, y: 15, width: 6, height: 6))
+        return path
+    }
+
     /// The standard macOS grid: an 824 pt body in a 1024 pt image.
     static let appIconGrid: CGFloat = 1024
     static let appIconBody: CGFloat = 824
@@ -97,5 +139,22 @@ public enum Glyph {
     private static func color(_ hex: Int) -> NSColor {
         NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255,
                 blue: CGFloat(hex & 255) / 255, alpha: 1)
+    }
+}
+
+private extension CGMutablePath {
+    /// The shorter arc from the current point, as SVG describes it. `clockwise` is as seen with y pointing down.
+    func addShortArc(to end: CGPoint, radius: CGFloat, clockwise: Bool) {
+        let start = currentPoint
+        let dx = end.x - start.x, dy = end.y - start.y
+        let length = hypot(dx, dy)
+        // From the middle of the straight line to the centre of the circle.
+        let distance = max(radius * radius - length * length / 4, 0).squareRoot() * (clockwise ? 1 : -1)
+        let center = CGPoint(
+            x: (start.x + end.x) / 2 - dy / length * distance, y: (start.y + end.y) / 2 + dx / length * distance)
+        // Core Graphics names the direction as seen with y pointing up.
+        addArc(
+            center: center, radius: radius, startAngle: atan2(start.y - center.y, start.x - center.x),
+            endAngle: atan2(end.y - center.y, end.x - center.x), clockwise: !clockwise)
     }
 }

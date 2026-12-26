@@ -18,11 +18,11 @@ public enum FolderPlace {
         return folder - 1
     }
 
-    /// The path, with "~" for the home folder.
+    /// The path, with "~" for the home folder and "/" at its end.
     static func text(for url: URL, home: String = NSHomeDirectory()) -> String? {
         guard url.isFileURL else { return nil }
-        let path = url.path
-        if path == home { return "~" }
+        // The top of a disk already ends with it.
+        let path = url.path.hasSuffix("/") ? url.path : url.path + "/"
         return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
     }
 }

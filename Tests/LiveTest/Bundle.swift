@@ -43,6 +43,10 @@ import OptTabCore
         let text = strings.localizedString(forKey: "Next", value: nil, table: nil)
         check("\(expected) text is \(text)", text == (expected == "ja" ? "次へ" : "Next"))
     }
+    let notices = bundle.url(forResource: "THIRD-PARTY-NOTICES", withExtension: "txt")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    check("the licence of the Lucide icon is in the app",
+          notices.contains("Lucide Icons and Contributors") && notices.contains("Permission to use, copy"))
     check("app icon loads", bundle.image(forResource: "AppIcon")?.isValid == true)
     exit(passed ? 0 : 1)
 }

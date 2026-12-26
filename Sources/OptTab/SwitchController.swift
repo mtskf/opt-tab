@@ -217,9 +217,12 @@ final class SwitchController {
     func openPanel(
         titles: [String], appName: String, bundleID: String?, icon: NSImage?, on screen: NSRect
     ) {
+        let menuTitles = Set(state.windows.indices.filter { state.windows[$0].isKnownOnlyFromMenu })
         panel.prepare(
             windows: SwitcherPanel.Window.list(
-                of: state, titles: ShortTitle.list(of: titles, appName: appName, bundleID: bundleID),
+                of: state,
+                titles: ShortTitle.list(
+                    of: titles, menuTitles: menuTitles, appName: appName, bundleID: bundleID),
                 isMinimised: \.isMinimised, isFullScreen: \.isFullScreen),
             appName: appName, icon: icon, selected: state.selectedIndex, on: screen)
         state.panelOpened(pointer: panel.pointerLocation)
