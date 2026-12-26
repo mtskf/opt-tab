@@ -131,8 +131,8 @@ public struct SwitchState<Window: Equatable> {
         commit().map(Action.commit) ?? .cancel
     }
 
-    /// Ends the switch without changing the window. False if it had already ended, so that a second
-    /// press while the panel fades out does not open the settings again.
+    /// Ends the switch without changing the window. False if it had already ended, so that a press on the gear
+    /// while the panel fades out, for example after Esc, does not open the settings.
     public mutating func openSettings() -> Bool {
         guard isActive else { return false }
         cancel()

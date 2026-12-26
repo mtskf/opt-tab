@@ -82,7 +82,7 @@ public final class SwitcherPanel: NSPanel {
     public var onScroll: (() -> Void)?
     /// The gear was pressed. Gets the place for the top right corner of a menu, on the screen.
     public var onSettings: ((NSPoint) -> Void)?
-    /// False as soon as the panel is dismissed, while it still fades out.
+    /// False as soon as the panel is dismissed, even if it is still on the screen because it fades out.
     public private(set) var isOpen = false
 
     private typealias Metrics = Design.Panel
