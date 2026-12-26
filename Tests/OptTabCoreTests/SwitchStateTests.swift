@@ -457,7 +457,7 @@ struct SwitchStateTests {
         #expect(state.tick(now: 10.2, optionDown: true, frontmostPID: 2) == .showPanel)
     }
 
-    /// The gear can be pressed again while the panel fades out, and Option is released after it.
+    /// Once the switch has ended, neither another press on the gear nor releasing Option counts.
     @Test func openingTheSettingsCancelsTheSwitchAndCountsOnce() {
         var state = SwitchState<String>()
         let began = state.begin(

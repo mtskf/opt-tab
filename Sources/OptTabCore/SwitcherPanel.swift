@@ -255,8 +255,8 @@ public final class SwitcherPanel: NSPanel {
         fade(to: 1, duration: Design.Motion.fadeIn)
     }
 
-    /// Forgets what it showed, after a fade that the caller does not wait for. Without the fade, the panel is off
-    /// the screen when this returns.
+    /// Closes an open panel and forgets what it showed, after a fade that the caller does not wait for. Without the
+    /// fade, the panel is off the screen when this returns. Does nothing if the panel is already fading out.
     public func dismiss(animated: Bool = true) {
         guard isOpen else { return }
         isOpen = false
