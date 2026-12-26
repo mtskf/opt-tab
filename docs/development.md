@@ -9,7 +9,8 @@ signing and logs. [How it works](how-it-works.md) explains the behaviour.
     swift run LiveTest            # drives the core against its own small test windows
 
 `LiveTest` needs the Accessibility permission for the terminal it runs in. It is a developer tool
-and is not part of the app. It also has:
+and is not part of the app. While the terminal has the permission, every program you run in it can control
+other apps too. If you gave it only for `LiveTest`, remove it when you are done. `LiveTest` also has:
 
     swift run LiveTest --full-screen                  # switch to and from a full screen test window
     swift run LiveTest --render <folder> Resources    # draw the panel and guide with made-up titles
@@ -35,7 +36,23 @@ self-signed certificate should avoid this (not tested here):
 1. In Keychain Access, choose Certificate Assistant > Create a Certificate.
 2. Enter a name, for example `OptTab Local`; Identity Type: Self-Signed Root; Certificate Type:
    Code Signing.
-3. Build with `CODESIGN_IDENTITY="OptTab Local" scripts/build-app.sh`.
+3. In Keychain Access, open the private key of the certificate, and under Access Control choose Confirm
+   before allowing access. Leave `codesign` out of the list of apps that are always allowed.
+4. Build with `CODESIGN_IDENTITY="OptTab Local" scripts/build-app.sh`. macOS asks before it uses the key:
+   choose Allow, never Always Allow.
+
+Protect the key, because the permission then depends on it. macOS recognises OptTab only by its identifier,
+`local.opttab`, and the certificate (`codesign -d -r- build/OptTab.app` shows this). So another program
+signed with the same key and identifier should also get OptTab's permission (from Apple's
+[TN3127](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements), not
+tested). With Always Allow, any program you run could use `codesign` to sign like that without a question.
+
+- Use the certificate only for OptTab.
+- Deny a question about the key that appears when you are not building.
+- With these settings macOS asks at every signing, so a build cannot run unattended.
+
+An ad hoc signature does not have this weakness, because no key can make another program match it. The price
+is that you usually have to grant the permission again after a change.
 
 ## Logs
 

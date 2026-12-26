@@ -89,7 +89,8 @@ If the keys still do nothing, [these checks](docs/development.md#if-the-keys-do-
 - OptTab uses it to read, when you press ⌥⇥, the front app's window list (if OptTab itself is in front,
   that of the app you came from), and each window's type, title, minimised, full screen and main state,
   which one is focused, and the titles of its tabs; and to restore, make main and raise the window you
-  choose.
+  choose. To recognise tabs, OptTab also reads the types of the elements directly inside each window and
+  its tab groups, and which tab buttons are selected.
 - In Finder only, when the panel opens, it also reads the names in the path bar of each window (the folders
   down to the window's own, and a selected file), and the location of the folder that contains the
   window's. It shows that location in the row and drops it with the titles. It is not logged, stored or
@@ -102,10 +103,12 @@ If the keys still do nothing, [these checks](docs/development.md#if-the-keys-do-
   still get in between.
 - Titles are read when a switch starts and when the panel opens, and once more in the menu when you
   choose a window that is known only from there. They are dropped when the panel has closed and the
-  switch to the chosen window is done. They are not logged, stored or sent. Between switches, OptTab
-  keeps only references to the windows it has listed, in memory, until they close or OptTab quits. The
-  app stores two settings: whether to include minimised windows, and whether to show the menu bar icon.
-  macOS also remembers for the app whether that icon is visible.
+  switch to the chosen window is done. They are not logged, stored or sent.
+- Between switches, OptTab keeps only references to windows, in memory. It removes those of closed windows
+  the next time it finishes reading that app's windows, and those of apps that have quit the next time it
+  reads any app's windows. Quitting OptTab clears them all.
+- The app stores two settings: whether to include minimised windows, and whether to show the menu bar
+  icon. macOS also remembers for the app whether that icon is visible.
 - Hotkeys are registered with the system, which reports only those combinations. Esc and the four arrow
   keys are registered only during a switch, and the Option key state is read only during a switch. When
   the panel says that there are no open windows, that lasts until it closes. There is no event tap and

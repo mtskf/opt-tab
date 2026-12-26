@@ -124,6 +124,9 @@ front. Dialogs and utility panels are left out, except a dialog that is minimise
 themselves as dialogs (`AXDialog`) while minimised (seen on macOS 27.3), so the two cannot be told
 apart.
 
+A window or a menu item that belongs to another process than the app's is left out too, so that an app cannot
+make OptTab bring another app's window to the front. No app has been seen returning one.
+
 ## Apps that do not answer
 
 If an app does not answer, the request gives up after 1 second and OptTab stops reading: the switch does
