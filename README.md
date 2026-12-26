@@ -105,8 +105,9 @@ If the keys still do nothing, [these checks](docs/development.md#if-the-keys-do-
   choose a window that is known only from there. They are dropped when the panel has closed and the
   switch to the chosen window is done. They are not logged, stored or sent.
 - Between switches, OptTab keeps only references to windows, in memory. It removes those of closed windows
-  the next time it finishes reading that app's windows, and those of apps that have quit the next time it
-  reads any app's windows. Quitting OptTab clears them all.
+  the next time it reads that app's windows to the end, and those of apps that have quit the next time it
+  can read any app's windows. If an app stops answering during a read, older references stay until a later
+  one succeeds. Quitting OptTab clears them all.
 - The app stores two settings: whether to include minimised windows, and whether to show the menu bar
   icon. macOS also remembers for the app whether that icon is visible.
 - Hotkeys are registered with the system, which reports only those combinations. Esc and the four arrow

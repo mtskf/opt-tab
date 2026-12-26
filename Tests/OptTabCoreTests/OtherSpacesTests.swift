@@ -28,6 +28,8 @@ struct OtherSpacesTests {
         var hanging: Set<String> = []
         /// Titles of windows and menu items that are of another process.
         var foreign: Set<String> = []
+        /// How long finding out the process of one of those takes.
+        var foreignDelay: TimeInterval = 0
         /// The process whose menu bar this is.
         var pid: pid_t = 1
         /// Runs once, after the title was read.
@@ -110,7 +112,11 @@ struct OtherSpacesTests {
             .init(copy: { self.answer($0, $1) }, now: { self.look() }, press: {
                 self.pressed = self.title($0)
                 return .success
-            }, pid: { self.title($0).map(self.foreign.contains) == true ? 2 : 1 })
+            }, pid: {
+                guard let title = self.title($0), self.foreign.contains(title) else { return 1 }
+                self.time += self.foreignDelay
+                return 2
+            })
         }
 
         private func title(_ element: AXUIElement) -> String? { attributes[element]?[kAXTitleAttribute] as? String }
@@ -360,6 +366,17 @@ struct OtherSpacesTests {
         var seen: [AXUIElement] = []
         #expect(try app.list(&seen) == ["a", "@c"])
         #expect(!app.asked.contains(app.place(1)))
+    }
+
+    /// The limit for the menu also counts for items that are left out, even the last one.
+    @Test func aMenuWhoseForeignItemsTakeTooLongIsNotUsed() throws {
+        let app = app(["a"], here: ["a"], focused: "a", menu: ["✓a", "b", "c"])
+        app.foreign = ["c"]
+        app.foreignDelay = 0.4
+        var seen: [AXUIElement] = []
+        let read = try WindowCycler.windows(pid: 1, seen: &seen, reader: app.reader)
+        #expect(read.all.map(app.describe) == ["a"])
+        #expect(!read.isComplete)
     }
 
     /// Neither as a window that was seen before, nor as the focused one.

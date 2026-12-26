@@ -229,7 +229,8 @@ public enum WindowCycler {
             // From the right, because the menu is near that end. The first one is the Apple menu.
             for title in try inTime(children(of: bar, reader)).dropFirst().reversed() {
                 let found: [MenuItem] = try items(of: title).compactMap { item in
-                    guard belongs(item, to: pid, reader), try inTime(isWindowItem(item, reader)) else { return nil }
+                    guard try inTime(belongs(item, to: pid, reader)), try inTime(isWindowItem(item, reader))
+                    else { return nil }
                     let mark = try inTime(attribute(item, kAXMenuItemMarkCharAttribute, reader)) as? String
                     return (item, .init(title: try inTime(Self.title(item, reader)), mark: mark))
                 }
