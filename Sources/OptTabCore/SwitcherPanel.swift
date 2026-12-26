@@ -6,6 +6,9 @@ import AppKit
 public final class SwitcherPanel: NSPanel {
     public struct Window {
         let title: String
+        /// The browser's words for a private window. The row shows an icon before the title instead, and only
+        /// VoiceOver reads them.
+        let incognito: String
         /// Follows the title and stays whole when the title is too long, unless it does not fit the row by itself.
         let ending: String
         let isMinimised: Bool
@@ -16,9 +19,11 @@ public final class SwitcherPanel: NSPanel {
         var folder: String?
 
         public init(
-            title: String, ending: String = "", isMinimised: Bool, isFullScreen: Bool = false, isCurrent: Bool
+            title: String, incognito: String = "", ending: String = "", isMinimised: Bool,
+            isFullScreen: Bool = false, isCurrent: Bool
         ) {
             self.title = title.isEmpty ? L10n.text("Untitled window") : title
+            self.incognito = incognito
             self.ending = ending
             self.isMinimised = isMinimised
             self.isFullScreen = isFullScreen
@@ -27,7 +32,7 @@ public final class SwitcherPanel: NSPanel {
 
         /// What VoiceOver reads for the row.
         var spokenTitle: String {
-            var title = title + ending
+            var title = title + incognito + ending
             if let folder { title = String(format: L10n.text("%1$@, in %2$@"), title, folder) }
             // A minimised window is never the current one.
             if isMinimised { return String(format: L10n.text("%@, minimised"), title) }
@@ -62,8 +67,9 @@ public final class SwitcherPanel: NSPanel {
             isFullScreen: (Item) -> Bool
         ) -> [Window] {
             zip(state.windows, titles).enumerated().map { index, window in
-                Window(title: window.1.page, ending: window.1.ending, isMinimised: isMinimised(window.0),
-                       isFullScreen: isFullScreen(window.0), isCurrent: state.hasCurrent && index == 0)
+                Window(title: window.1.page, incognito: window.1.incognito, ending: window.1.ending,
+                       isMinimised: isMinimised(window.0), isFullScreen: isFullScreen(window.0),
+                       isCurrent: state.hasCurrent && index == 0)
             }
         }
     }
@@ -367,12 +373,14 @@ private final class GearView: PressableView {
 }
 
 /// One window: its title and, when it is the current one, in full screen or minimised, an icon that says
-/// so. The title of the current one is also bold. A Finder window can also have the place of its folder.
+/// so. The title of the current one is also bold. A private browser window has an icon before its title, and
+/// a Finder window can have the place of its folder after it.
 private final class RowView: PressableView {
     private typealias Metrics = Design.Panel
     private let title: NSTextField
     private let ending: NSTextField?
     private var folder: NSTextField?
+    private let incognito: NSImageView?
     private let mark: NSImageView?
     private var item: SwitcherPanel.Window
 
@@ -385,6 +393,7 @@ private final class RowView: PressableView {
     init(_ item: SwitcherPanel.Window) {
         self.item = item
         mark = item.mark()
+        incognito = item.incognito.isEmpty ? nil : .incognito()
         let weight: NSFont.Weight = item.isCurrent ? .semibold : .regular
         title = .label(item.title, size: Metrics.titleSize, weight: weight)
         // Without its space, because labels already leave about as much around their text.
@@ -398,8 +407,8 @@ private final class RowView: PressableView {
             label?.lineBreakMode = .byTruncatingTail
             label?.usesSingleLineMode = true
         }
-        for view in [title, ending, mark].compactMap({ $0 }) {
-            // The row already speaks both, so VoiceOver skips them.
+        for view in [title, ending, incognito, mark].compactMap({ $0 }) {
+            // The row already speaks all of them, so VoiceOver skips them.
             view.setAccessibilityElement(false)
             addSubview(view)
         }
@@ -430,14 +439,20 @@ private final class RowView: PressableView {
             mark.frame = NSRect(x: end - width, y: 0, width: width, height: bounds.height)
             end -= width + Metrics.textGap
         }
-        var titleWidth = end - Metrics.rowInset
+        var start = Metrics.rowInset
+        if let incognito {
+            let size = Metrics.incognitoSize
+            incognito.frame = NSRect(x: start, y: bounds.midY - size / 2, width: size, height: size)
+            start += size + Metrics.incognitoGap
+        }
+        var titleWidth = end - start
         if let ending {
             // Only an ending that is longer than the row is cut.
             let width = min(ending.fittingSize.width.rounded(.up), titleWidth)
             titleWidth = min(title.fittingSize.width.rounded(.up), titleWidth - width)
-            ending.placeVertically(in: bounds, x: Metrics.rowInset + titleWidth, width: width)
+            ending.placeVertically(in: bounds, x: start + titleWidth, width: width)
         }
-        title.placeVertically(in: bounds, x: Metrics.rowInset, width: titleWidth)
+        title.placeVertically(in: bounds, x: start, width: titleWidth)
         if let folder { place(folder, before: end) }
     }
 
@@ -445,7 +460,7 @@ private final class RowView: PressableView {
     /// smaller. Hides it if that is too little, and then the title keeps the whole width.
     private func place(_ folder: NSTextField, before end: CGFloat) {
         let titleWidth = title.fittingSize.width.rounded(.up)
-        let x = Metrics.rowInset + titleWidth + (ending?.fittingSize.width.rounded(.up) ?? 0) + Metrics.folderGap
+        let x = title.frame.minX + titleWidth + (ending?.fittingSize.width.rounded(.up) ?? 0) + Metrics.folderGap
         let width = folder.fittingSize.width.rounded(.up)
         folder.isHidden = end - x < min(width, Metrics.folderMinimumWidth)
         guard !folder.isHidden else { return }
@@ -460,6 +475,12 @@ extension NSImageView {
     /// Grey, because it matters less than the windows.
     static func settingsGear() -> NSImageView {
         symbol("gearshape", size: Design.Icon.settingsSize, color: .secondaryLabelColor)
+    }
+
+    static func incognito() -> NSImageView {
+        let view = NSImageView(image: Glyph.incognitoImage(side: Design.Panel.incognitoSize))
+        view.contentTintColor = .labelColor
+        return view
     }
 
     /// An SF Symbol, drawn in the centre of the view.

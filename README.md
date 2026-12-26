@@ -116,7 +116,8 @@ If the keys still do nothing, [these checks](docs/development.md#if-the-keys-do-
   no keyboard monitoring.
 - The pointer's position is read once when the panel opens. After that, macOS reports its movement to
   the panel only while it is over the panel. The mouse is not monitored elsewhere.
-- There is no network code, third-party code, shell execution or AppleScript.
+- There is no network code, third-party code, shell execution or AppleScript. Only the drawing of
+  [one icon](#license) comes from elsewhere.
 
 Check it yourself:
 
@@ -129,4 +130,5 @@ The last command should print nothing. The app is not sandboxed, and it is not n
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The icon for private browser windows comes from [Lucide](https://lucide.dev), under the ISC
+licence in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which is also inside the app.

@@ -7,14 +7,14 @@ struct FolderPlaceTests {
     // MARK: The text
 
     @Test(arguments: [
-        ("file:///Users/anna/Dev/kimusubi/", "~/Dev/kimusubi"),
-        ("file:///Users/anna/", "~"),
-        ("file:///Users/", "/Users"),
+        ("file:///Users/anna/Dev/kimusubi/", "~/Dev/kimusubi/"),
+        ("file:///Users/anna/", "~/"),
+        ("file:///Users/", "/Users/"),
         // Starts with the same letters, but is another home.
-        ("file:///Users/annabel/Dev", "/Users/annabel/Dev"),
+        ("file:///Users/annabel/Dev", "/Users/annabel/Dev/"),
         ("file:///", "/"),
-        ("file:///Volumes/USB/", "/Volumes/USB"),
-        ("file:///Users/anna/%E6%9B%B8%E9%A1%9E/2026%20%E5%B9%B4/", "~/書類/2026 年"),
+        ("file:///Volumes/USB/", "/Volumes/USB/"),
+        ("file:///Users/anna/%E6%9B%B8%E9%A1%9E/2026%20%E5%B9%B4/", "~/書類/2026 年/"),
         ("https://example.com/Users/anna/", nil),
     ] as [(String, String?)])
     func aPlaceIsWrittenFromTheHomeFolder(url: String, text: String?) throws {
@@ -127,7 +127,7 @@ struct FolderPlaceTests {
             finder.window(["/", "Users", "anna", "Dev", "Plan"]), finder.window(nil),
             finder.window(["/", "Users", "anna", "書類 1", "Plan", "a.txt"]), finder.window(["/", "Users", "a.txt"]),
         ]
-        #expect(read(windows, ["Plan", "Plan", "Plan", "Recents"], from: finder) == [0: "~/Dev", 2: "~/書類 1"])
+        #expect(read(windows, ["Plan", "Plan", "Plan", "Recents"], from: finder) == [0: "~/Dev/", 2: "~/書類 1/"])
     }
 
     /// The names are enough to find the parent, so the other places, such as that of a selected file, stay unread.
@@ -141,7 +141,7 @@ struct FolderPlaceTests {
         let finder = FakeFinder()
         let windows = (1...3).map { _ in finder.window(["/", "Users", "Plan"]) }
         finder.hanging = windows[1].element
-        #expect(read(windows, ["Plan", "Plan", "Plan"], from: finder) == [0: "/Users"])
+        #expect(read(windows, ["Plan", "Plan", "Plan"], from: finder) == [0: "/Users/"])
         #expect(finder.requests.last?.element == windows[1].element)
     }
 
@@ -156,7 +156,7 @@ struct FolderPlaceTests {
         ]
         finder.forget(attribute, ofFolder: 3, in: windows[0])
         finder.forget(attribute, ofFolder: 2, in: windows[1])
-        #expect(read(windows, ["Plan", "Plan", "Plan"], from: finder) == [2: "/Users"])
+        #expect(read(windows, ["Plan", "Plan", "Plan"], from: finder) == [2: "/Users/"])
     }
 
     /// The switch to the chosen window waits in the same queue.

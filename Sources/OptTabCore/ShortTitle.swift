@@ -1,3 +1,4 @@
+import Foundation
 import RegexBuilder
 
 /// A window title without the parts that would only repeat from row to row: the app's name, which the panel
@@ -5,12 +6,16 @@ import RegexBuilder
 /// window again, use the title as the app gave it.
 public struct ShortTitle: Equatable {
     public var page: String
-    /// What tells more about the window than its page, such as " (Incognito)" or " – Anna". A long page is
+    /// The browser's mark for a private window, such as " (Incognito)", which the panel shows as an icon and
+    /// VoiceOver reads. Empty for any other window.
+    public var incognito: String
+    /// What else tells more about the window than its page, such as " (Guest)" or " – Anna". A long page is
     /// cut before it, and this is cut only if it is longer than the row.
     public var ending: String
 
-    public init(page: String, ending: String = "") {
+    public init(page: String, incognito: String = "", ending: String = "") {
         self.page = page
+        self.incognito = incognito
         self.ending = ending
     }
 
@@ -22,6 +27,10 @@ public struct ShortTitle: Equatable {
         "com.microsoft.edgemac", "com.microsoft.edgemac.Beta", "com.microsoft.edgemac.Dev",
         "com.microsoft.edgemac.Canary",
     ]
+
+    /// Without their brackets, which can be full width in Japanese. Only these are known to stand for a private
+    /// window. Any other mark, such as "Guest" or one in another language, stays as text.
+    private static let incognitoMarks: Set = ["Incognito", "InPrivate", "シークレット モード"]
 
     /// One for each title, in the same order. A title that could not be read is empty and stays so.
     public static func list(of titles: [String], appName: String, bundleID: String?) -> [ShortTitle] {
@@ -46,8 +55,15 @@ public struct ShortTitle: Equatable {
         let profiles = Set(parts.compactMap { $0?.profile.dropFirst(" – ".count) })
         return zip(titles, parts).map { title, parts in
             guard let parts else { return ShortTitle(page: withoutNameAtStart(title, appName)) }
-            return ShortTitle(page: parts.page, ending: parts.mark + (profiles.count > 1 ? parts.profile : ""))
+            let profile = profiles.count > 1 ? parts.profile : ""
+            return isIncognito(parts.mark)
+                ? ShortTitle(page: parts.page, incognito: parts.mark, ending: profile)
+                : ShortTitle(page: parts.page, ending: parts.mark + profile)
         }
+    }
+
+    private static func isIncognito(_ mark: String) -> Bool {
+        incognitoMarks.contains(mark.trimmingCharacters(in: CharacterSet(charactersIn: " ()（）")))
     }
 
     /// The title without the app's name at its end, or nil if it does not end with it.

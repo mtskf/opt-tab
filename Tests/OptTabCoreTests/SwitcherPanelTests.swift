@@ -55,7 +55,17 @@ struct SwitcherPanelTests {
 
     /// The icon at the right edge of each row, if it has one.
     private var marks: [NSImageView?] {
-        rows.map { row in descendants(of: row).compactMap { $0 as? NSImageView }.first }
+        images.map { $0.first { $0.frame.midX > ($0.superview?.bounds.midX ?? 0) } }
+    }
+
+    /// The icon before the title of each row, if it has one.
+    private var incognitoIcons: [NSImageView?] {
+        images.map { $0.first { $0.frame.midX < ($0.superview?.bounds.midX ?? 0) } }
+    }
+
+    private var images: [[NSImageView]] {
+        panel.contentView?.layoutSubtreeIfNeeded()
+        return rows.map { row in descendants(of: row).compactMap { $0 as? NSImageView } }
     }
 
     private func edges(of view: NSView) -> (left: CGFloat, right: CGFloat) {
@@ -286,9 +296,82 @@ struct SwitcherPanelTests {
         #expect(rows[0].accessibilityLabel() == "Plan – Anna, current window")
     }
 
+    // MARK: Private browser windows
+
+    private func prepareIncognito(_ titles: [String], ending: String = "") {
+        panel.prepare(
+            windows: titles.enumerated().map { index, title in
+                .init(title: title, incognito: " (Incognito)", ending: ending, isMinimised: index == 1,
+                      isFullScreen: index == 2, isCurrent: index == 0)
+            } + [.init(title: "Weather", isMinimised: false, isCurrent: false)],
+            appName: "Browser", icon: nil, selected: 0, on: screen)
+        panel.contentView?.layoutSubtreeIfNeeded()
+    }
+
+    @Test func aPrivateWindowHasAnIconBeforeItsTitleInsteadOfTheWords() throws {
+        prepareIncognito(["Search"])
+        #expect(texts == ["Browser", "Search", "Weather"])
+        let icon = try #require(incognitoIcons[0])
+        #expect(icon.contentTintColor == .labelColor)
+        #expect(icon.frame.size == NSSize(width: 16, height: 16))
+        #expect(icon.frame.midY == rows[0].bounds.midY)
+        #expect(title(of: rows[0]).frame.minX == icon.frame.maxX + 4)
+        // The other titles stay where they were, which is where the icon starts.
+        #expect(incognitoIcons[1] == nil)
+        #expect(title(of: rows[1]).frame.minX == icon.frame.minX)
+        #expect(drawnEdges(of: icon) != nil)
+    }
+
+    @Test func aPrivateWindowKeepsTheIconAtTheRightEdge() {
+        prepareIncognito(["a", "b", "c"])
+        #expect(incognitoIcons.map { $0 != nil } == [true, true, true, false])
+        #expect(marks.map { $0?.contentTintColor } == [.controlAccentColor, .labelColor, .labelColor, nil])
+    }
+
+    @Test(arguments: ["", " – Anna"])
+    func aLongTitleOfAPrivateWindowKeepsTheIcon(ending: String) throws {
+        prepareIncognito([long, long], ending: ending)
+        for row in 0..<2 {
+            let icon = try #require(incognitoIcons[row]), mark = try #require(marks[row])
+            let labels = labels(in: rows[row])
+            #expect(icon.frame.width == 16)
+            #expect(labels[0].frame.minX == icon.frame.maxX + 4)
+            #expect(labels[0].frame.width < labels[0].fittingSize.width)
+            #expect(labels.count == (ending.isEmpty ? 1 : 2))
+            #expect(labels.last!.frame.maxX < mark.frame.minX)
+        }
+    }
+
+    @Test func voiceOverReadsTheWordsOfThePrivateWindow() {
+        prepareIncognito(["Search", "News"], ending: " – Anna")
+        #expect(rows.map { $0.accessibilityLabel() } == [
+            "Search (Incognito) – Anna, current window", "News (Incognito) – Anna, minimised", "Weather",
+        ])
+        #expect(images.joined().allSatisfy { !$0.isAccessibilityElement() })
+    }
+
+    /// From the title that the browser gives to the row.
+    @Test func theRowsOfASwitchShowWhichWindowsArePrivate() {
+        var state = SwitchState<String>()
+        let titles = ["a - Google Chrome", "b - Google Chrome (Incognito)", "c - Google Chrome (Guest)"]
+        let began = state.begin(
+            pid: 1, windows: titles, focused: titles[0], direction: .next, includeMinimised: true, now: 0,
+            isMinimised: { _ in false }, isFullScreen: { _ in false })
+        #expect(began)
+        panel.prepare(
+            windows: SwitcherPanel.Window.list(
+                of: state,
+                titles: ShortTitle.list(of: titles, appName: "Google Chrome", bundleID: "com.google.Chrome"),
+                isMinimised: { _ in false }, isFullScreen: { _ in false }),
+            appName: "Google Chrome", icon: nil, selected: 1, on: screen)
+        #expect(incognitoIcons.map { $0 != nil } == [false, true, false])
+        #expect(texts == ["Google Chrome", "a", "b", "c", "(Guest)"])
+        #expect(rows.map { $0.accessibilityLabel() } == ["a, current window", "b (Incognito)", "c (Guest)"])
+    }
+
     // MARK: Folders of Finder windows
 
-    private let place = "~/Dev/kimusubi"
+    private let place = "~/Dev/kimusubi/"
 
     /// Lays out one row, adds a folder later, as a switch does, and gives the labels before and after.
     private func rowWithFolder(
@@ -326,7 +409,7 @@ struct SwitcherPanelTests {
     /// The end of the path tells folders apart.
     @Test(arguments: [false, true]) func aLongFolderIsCutAtItsStartAndTheTitleStaysWhole(isCurrent: Bool) throws {
         let (_, labels) = rowWithFolder(
-            title: "Documents", folder: String(repeating: "/a long folder", count: 20), isCurrent: isCurrent)
+            title: "Documents", folder: String(repeating: "/a long folder", count: 20) + "/", isCurrent: isCurrent)
         try #require(labels.count == 2)
         #expect(labels[0].frame.width >= labels[0].fittingSize.width)
         #expect(labels[1].frame.width < labels[1].fittingSize.width)
@@ -348,10 +431,10 @@ struct SwitcherPanelTests {
                 .init(title: "Plan", isMinimised: false, isCurrent: true),
                 .init(title: "Plan", isMinimised: true, isCurrent: false),
             ], appName: "Finder", icon: nil, selected: 0, on: screen)
-        panel.showFolder("~", at: 0)
+        panel.showFolder("~/", at: 0)
         panel.showFolder(place, at: 1)
         #expect(rows.map { $0.accessibilityLabel() }
-            == ["Plan, in ~, current window", "Plan, in ~/Dev/kimusubi, minimised"])
+            == ["Plan, in ~/, current window", "Plan, in ~/Dev/kimusubi/, minimised"])
         #expect(labels(in: rows[0]).allSatisfy { !$0.isAccessibilityElement() })
     }
 

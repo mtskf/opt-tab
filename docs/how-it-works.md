@@ -30,7 +30,11 @@ The rows leave out what would only repeat, because the app's name is already at 
 - In Safari, a profile at the start, such as `Personal — `, if at least two titles could be read and all of them
   have the same one. With a single title it could be a part of the page's name.
 
-Marks such as `(Incognito)` and `(Guest)` stay, and so does a title that would have nothing left.
+A title that would have nothing left stays as it is.
+
+In Chrome and Edge, a hat with glasses before the title marks a private window, instead of the browser's
+words `(Incognito)`, `(InPrivate)` or `（シークレット モード）`, which VoiceOver still reads. Any other mark, such
+as `(Guest)` or the words in another language, stays as text after the title.
 
 A title that is too long for its row is cut at its end. A mark or profile after it stays whole, unless it
 is longer than the row by itself. So long titles that start alike can look the same, and a project's name at
@@ -39,9 +43,9 @@ the end can be out of sight.
 ### Folders in Finder
 
 Finder's titles are only the names of the folders. So in Finder each row also has, in small grey text after the
-title, the folder that contains it, with `~` for your home folder: `Plan  ~/Documents/2026`. It appears a moment after
-the panel, because reading it takes Finder a few milliseconds for each window, sometimes more. If there is
-not enough room, the start of the path is cut, and beside a very long title there is no path.
+title, the folder that contains it, with `~` for your home folder and `/` at the end:
+`Plan  ~/Documents/2026/`. It appears a moment after the panel, because reading it takes Finder a few
+milliseconds for each window, sometimes more. If there is not enough room, the start of the path is cut, and beside a very long title there is no path.
 
 OptTab reads it once for each switch, from the path bar at the bottom of the Finder window. A row has only its
 title if:

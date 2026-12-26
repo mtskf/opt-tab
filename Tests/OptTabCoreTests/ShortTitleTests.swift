@@ -5,9 +5,9 @@ import Testing
 struct ShortTitleTests {
     private let chrome = "com.google.Chrome"
 
-    /// The whole texts of the rows.
+    /// The whole texts of the rows, as VoiceOver reads them.
     private func short(_ titles: [String], _ appName: String, _ bundleID: String? = nil) -> [String] {
-        ShortTitle.list(of: titles, appName: appName, bundleID: bundleID).map { $0.page + $0.ending }
+        ShortTitle.list(of: titles, appName: appName, bundleID: bundleID).map { $0.page + $0.incognito + $0.ending }
     }
 
     private func chrome(_ titles: String...) -> [String] { short(titles, "Google Chrome", chrome) }
@@ -115,10 +115,37 @@ struct ShortTitleTests {
         #expect(chrome(" - Google Chrome – Me") == [" - Google Chrome – Me"])
     }
 
+    @Test(arguments: [
+        ("com.google.Chrome", " (Incognito)"), ("com.google.Chrome", "（シークレット モード）"),
+        ("com.google.Chrome", " (シークレット モード)"), ("com.microsoft.edgemac", " (InPrivate)"),
+    ])
+    func theMarkOfAPrivateWindowIsKeptApart(bundleID: String, mark: String) {
+        let titles = ["a - Browser\(mark)", "b - Browser\(mark) – Anna", "c - Browser – Work"]
+        #expect(ShortTitle.list(of: titles, appName: "Browser", bundleID: bundleID) == [
+            .init(page: "a", incognito: mark), .init(page: "b", incognito: mark, ending: " – Anna"),
+            .init(page: "c", ending: " – Work"),
+        ])
+    }
+
+    @Test(arguments: [" (Guest)", " (Privat)", " (incognito)", " (Not Incognito)", "（ゲスト）"])
+    func otherMarksStayAsText(mark: String) {
+        #expect(ShortTitle.list(of: ["a - Google Chrome\(mark)"], appName: "Google Chrome", bundleID: chrome)
+            == [.init(page: "a", ending: mark)])
+    }
+
+    /// In another app, or as a part of the page's name.
+    @Test(arguments: [
+        (nil, "a - Browser (Incognito)"), ("com.apple.Safari", "a - Browser (Incognito)"),
+        ("com.google.Chrome", "How to browse (Incognito)"),
+    ] as [(String?, String)])
+    func aTitleThatOnlyLooksPrivateDoesNotChange(bundleID: String?, title: String) {
+        #expect(ShortTitle.list(of: [title], appName: "Browser", bundleID: bundleID) == [.init(page: title)])
+    }
+
     @Test func onlyTheMarkAndTheProfileAreKeptApartFromThePage() {
         let titles = ["a - b - Google Chrome – Me", "c - Google Chrome (Incognito)", "d - Google Chrome"]
         #expect(ShortTitle.list(of: titles, appName: "Google Chrome", bundleID: chrome) == [
-            .init(page: "a - b", ending: " – Me"), .init(page: "c", ending: " (Incognito)"), .init(page: "d"),
+            .init(page: "a - b", ending: " – Me"), .init(page: "c", incognito: " (Incognito)"), .init(page: "d"),
         ])
     }
 

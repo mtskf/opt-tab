@@ -55,11 +55,11 @@ import OptTabCore
         ], spoken: ["Settings", "2026 - Budget, current window", "\(long), full screen", "Untitled window, minimised"],
          noWindows: "No open windows",
          folders: [
-            ("Documents", "~/Projects/Garden", .open), ("Documents", "~", .open),
-            ("Documents", "~/Projects/A long folder name/Another long folder name/2026/Contracts", .fullScreen),
-            ("A folder with quite a long name for a row", "~/Projects/Garden/2026/Contracts", .minimised),
-            (long, "~/Projects/Garden", .open), ("Searching “Budget”", nil, .open), ("Applications", "/", .open),
-         ], spokenFolder: "Documents, in ~/Projects/Garden, current window"),
+            ("Documents", "~/Projects/Garden/", .open), ("Documents", "~/", .open),
+            ("Documents", "~/Projects/A long folder name/Another long folder name/2026/Contracts/", .fullScreen),
+            ("A folder with quite a long name for a row", "~/Projects/Garden/2026/Contracts/", .minimised),
+            (long, "~/Projects/Garden/", .open), ("Searching “Budget”", nil, .open), ("Applications", "/", .open),
+         ], spokenFolder: "Documents, in ~/Projects/Garden/, current window"),
         (language: "ja", app: "表計算", windows: [
             ("2026 - 予算案", .open), ("2025 - 予算案", .open), (longJapanese, .fullScreen),
             (longJapanese, .minimised), ("", .minimised),
@@ -67,11 +67,11 @@ import OptTabCore
                     "名称未設定ウィンドウ、最小化中"],
          noWindows: "開いているウィンドウはありません",
          folders: [
-            ("書類", "~/Dev/庭の計画", .open), ("書類", "~", .open),
-            ("書類", "~/Dev/とても長い名前のフォルダ/もうひとつの長い名前のフォルダ/架空の取引先/2026/契約書", .fullScreen),
-            ("一行の半分より長い名前を持つ架空のフォルダ", "~/Dev/庭の計画/2026/契約書", .minimised),
-            (longJapanese, "~/Dev/庭の計画", .open), ("“予算”を検索中", nil, .open), ("アプリケーション", "/", .open),
-         ], spokenFolder: "書類、場所は ~/Dev/庭の計画、現在のウィンドウ"),
+            ("書類", "~/Dev/庭の計画/", .open), ("書類", "~/", .open),
+            ("書類", "~/Dev/とても長い名前のフォルダ/もうひとつの長い名前のフォルダ/架空の取引先/2026/契約書/", .fullScreen),
+            ("一行の半分より長い名前を持つ架空のフォルダ", "~/Dev/庭の計画/2026/契約書/", .minimised),
+            (longJapanese, "~/Dev/庭の計画/", .open), ("“予算”を検索中", nil, .open), ("アプリケーション", "/", .open),
+         ], spokenFolder: "書類、場所は ~/Dev/庭の計画/、現在のウィンドウ"),
     ]
 
     for sample in samples {
@@ -116,10 +116,39 @@ import OptTabCore
                      png(of: panel(sample.app, fifteen, selected: selected).contentView))
             }
         }
+        // Private browser windows, from the titles that Chrome gives them.
+        let mark = sample.language == "ja" ? "（シークレット モード）" : " (Incognito)"
+        let pages = [
+            ("Trip to Hobart – Google Docs", ""), ("Search", mark),
+            ("Cheap flights from Melbourne to Tokyo in autumn, compared by price", mark), ("News", mark),
+            ("Weather", ""),
+        ]
+        func browser(_ profile: String) -> SwitcherPanel {
+            let titles = pages.map { "\($0.0) - Google Chrome\($0.1)" } + ["Mail - Google Chrome\(mark)\(profile)"]
+            let panel = SwitcherPanel()
+            panel.prepare(
+                windows: ShortTitle.list(
+                    of: profile.isEmpty ? titles.dropLast() : titles, appName: "Google Chrome",
+                    bundleID: "com.google.Chrome"
+                ).enumerated().map { index, title in
+                    .init(title: title.page, incognito: title.incognito, ending: title.ending,
+                          isMinimised: index == 3, isFullScreen: index == 5, isCurrent: index == 0)
+                },
+                appName: "Google Chrome", icon: icon, selected: 1, on: screen)
+            return panel
+        }
+        for (name, mode) in modes {
+            setMode(mode)
+            save("panel-incognito-\(sample.language)-\(name)", png(of: browser("").contentView))
+            save("panel-incognito-profile-\(sample.language)-\(name)", png(of: browser(" – Anna").contentView))
+        }
+        let spokenPages = accessibilityLabels(in: browser("").contentView)
+        check("VoiceOver reads the mark of a private window in \(sample.language)",
+              spokenPages.contains("Search\(mark)"), "Search\(mark)")
         // Long titles that share their start, with and without an ending that must stay whole.
         let endings = SwitcherPanel()
         endings.prepare(
-            windows: [(long, " – Anna"), (long, " (Incognito)"), (longJapanese, " – 仕事用"), ("Plan", " – 仕事用"),
+            windows: [(long, " – Anna"), (long, " (Guest)"), (longJapanese, " – 仕事用"), ("Plan", " – 仕事用"),
                       ("計画", " – Work"), (long, "")].enumerated().map { index, title in
                 .init(title: title.0, ending: title.1, isMinimised: index == 2, isCurrent: index == 0)
             },

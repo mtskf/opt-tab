@@ -14,14 +14,14 @@ other apps too. If you gave it only for `LiveTest`, remove it when you are done.
 
     swift run LiveTest --full-screen                  # switch to and from a full screen test window
     swift run LiveTest --render <folder> Resources    # draw the panel and guide with made-up titles
-    swift run LiveTest --strings build/OptTab.app     # check the languages and icon in a built app
+    swift run LiveTest --strings build/OptTab.app     # check the languages, icon and licence notice in a built app
 
 The full screen test takes over the screen for about 20 seconds.
 
 Rendering also checks that the panel follows a light or dark mode change and looks different in the
-two modes, that VoiceOver gets the panel's texts in both languages, that the place of a Finder folder follows its title, that the guide's headline, message
-and main button are translated, that no text of the guide is cut off or covered, and that its text and
-main button stay in place from slide to slide. It fails if an image cannot be drawn. Glass is drawn as
+two modes, that VoiceOver gets the panel's texts in both languages, with the place of a Finder folder and
+the words of a private browser window, that the guide's headline, message and main button are
+translated, that no text of the guide is cut off or covered, and that its text and main button stay in place from slide to slide. It fails if an image cannot be drawn. Glass is drawn as
 a flat fill in these images, so they do not show how translucent the panel is on screen.
 
 The linker may warn about missing search paths under `/Library/Developer/CommandLineTools/Developer`.
@@ -161,11 +161,12 @@ whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome,
     Minimised Windows off. If OptTab was in front, Finder comes back and no panel shows.
 20. Open the panel in an app with a title that is too long for its row: it is cut at its end. In Chrome with one
     profile, the rows have neither the browser's name nor the profile. Open a window of a second profile: the
-    rows now end with the profiles, also after a long title. Open an Incognito window: its row says so. With
-    two cmux windows and with Obsidian, the rows do not have the app's name.
+    rows now end with the profiles, also after a long title. Open an Incognito window: its row has a hat with
+    glasses before the title, also when the title is long or the window is minimised, and VoiceOver reads
+    Incognito. Open a Guest window: its row ends with (Guest). With two cmux windows and with Obsidian, the rows do not have the app's name.
 21. In Finder, show the path bar and open two folders with the same name in different places, one of them deep
-    in others. Hold ⌥ and press ⇥: each row gets the place of its folder in small grey text, and neither the rows nor
-    the selection move. Repeat with a file selected, with one window minimised, and with a search: the search
+    in others. Hold ⌥ and press ⇥: each row gets the place of its folder in small grey text, with `/` at the end,
+    and neither the rows nor the selection move. Repeat with a file selected, with one window minimised, and with a search: the search
     has only its title. With VoiceOver, the place is read after the title. Tap ⌥⇥ quickly, and separately
     release ⌥ as soon as the panel shows: the switch is as quick as in another app. Hide the path bar: the rows
     have only their titles.

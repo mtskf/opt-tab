@@ -56,4 +56,24 @@ import Testing
         let bottom = try #require(column.lastIndex { $0 > 0.98 })
         #expect(column[bottom + 4 * scale] > column[top - 4 * scale] + 0.05)
     }
+
+    /// Looks along the lines that cross the parts of the drawing, on its grid of 24.
+    @Test func theIncognitoIconIsAHatOverGlasses() throws {
+        let image = Glyph.incognitoImage(side: 24)
+        #expect(image.isTemplate)
+        #expect(image.size == NSSize(width: 24, height: 24))
+        let bitmap = try bitmap(image, scale: 8)
+        func alpha(_ x: Int, _ y: Int) -> CGFloat { bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0 }
+        func row(_ y: Int) -> [Int] { bands((0..<192).map { alpha($0, y * 8) }, above: 0.5) }
+        func column(_ x: Int) -> [Int] { bands((0..<192).map { alpha(x * 8, $0) }, above: 0.5) }
+        // The two sides of the hat, its whole brim, and the two sides of each glass.
+        #expect(row(8).count == 2)
+        #expect(row(11).count == 1 && row(11)[0] >= 21 * 8)
+        #expect(row(18).count == 4)
+        // The top of the hat, the brim and the bridge of the glasses; and the hat, the brim and one glass.
+        #expect(column(12).count == 3 && column(12).allSatisfy { abs($0 - 16) <= 2 })
+        #expect(column(7).count == 4)
+        // All of it is inside the image.
+        #expect((0..<192).allSatisfy { alpha($0, 0) + alpha($0, 191) + alpha(0, $0) + alpha(191, $0) == 0 })
+    }
 }
