@@ -28,6 +28,7 @@ final class SwitchControllerTests {
         activate: { [activated, hang] window in
             hang.wait(for: window)
             activated.withLock { $0.append(window) }
+            hang.switched.signal()
         },
         readWindows: { [reads] pid, seen in try reads.read(pid, &seen) },
         readFolders: { [folders] in folders.read($0, $1, $2, $3) }, now: { [reads] in reads.time })
@@ -63,13 +64,14 @@ final class SwitchControllerTests {
     private final class Hang: @unchecked Sendable {
         var window: AppWindow?
         let began = DispatchSemaphore(value: 0), end = DispatchSemaphore(value: 0)
-        /// Whether the test had to be rescued: nothing let the switch end.
-        let timedOut = OSAllocatedUnfairLock(initialState: false)
+        /// Signalled after each switch, to any window.
+        let switched = DispatchSemaphore(value: 0)
 
         func wait(for window: AppWindow) {
             guard window == self.window else { return }
             began.signal()
-            if end.wait(timeout: .now() + 2) == .timedOut { timedOut.withLock { $0 = true } }
+            // The limit only keeps a failing test from waiting for ever.
+            _ = end.wait(timeout: .now() + 5)
         }
     }
 
@@ -270,13 +272,16 @@ final class SwitchControllerTests {
         try #require(hang.began.wait(timeout: .now() + 2) == .success)
     }
 
-    /// Only the read of the other app lets the first switch end, so it must not wait for it.
+    /// The first switch hangs until the other app's windows were read and its window was switched to.
     @Test func aSwitchDoesNotWaitForTheLastOneInAnotherApp() throws {
         try hangInASwitch()
-        reads.onRead = { [hang] in hang.end.signal() }
+        defer { hang.end.signal() }
+        let others = [pid_t(3), 4].map { AppWindow(element: AXUIElementCreateApplication($0), isMinimised: false) }
+        reads.windows = others
         #expect(try controller.begin(.next, pid: app + 1))
-        #expect(!hang.timedOut.withLock { $0 })
-        close()
+        controller.tick(optionDown: false, frontmostPID: app + 1)
+        #expect(hang.switched.wait(timeout: .now() + 10) == .success)
+        #expect(activated.withLock { $0 } == [others[1]])
     }
 
     @Test func aSwitchSeesTheResultOfTheLastOneInTheSameApp() throws {
