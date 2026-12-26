@@ -33,7 +33,9 @@ enum Design {
         /// Chosen although it is fainter than `secondaryAlpha`: next to the title, the path must stay in the
         /// background. Measured without glass, on a plain and a selected row: 3.9 and 3.7:1 in light mode, 5.9 and
         /// 4.2:1 in dark mode. The system does not make this colour stronger for Increase Contrast.
-        static var folderColor: NSColor { increasesContrast ? .labelColor : .secondaryLabelColor }
+        static func folderColor(increasesContrast: Bool = Design.increasesContrast) -> NSColor {
+            increasesContrast ? .labelColor : .secondaryLabelColor
+        }
         /// With less room than this, only the title is shown: a few letters of a path tell nothing.
         static let folderMinimumWidth: CGFloat = 48
         /// The square around the gear that can be pressed.

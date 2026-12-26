@@ -410,7 +410,7 @@ private final class RowView: PressableView {
     func showFolder(_ place: String) {
         folder?.removeFromSuperview()
         let label = NSTextField.label(place, size: Metrics.folderSize)
-        label.textColor = Metrics.folderColor
+        label.textColor = Metrics.folderColor()
         // The end of a path tells folders apart.
         label.lineBreakMode = .byTruncatingHead
         label.usesSingleLineMode = true

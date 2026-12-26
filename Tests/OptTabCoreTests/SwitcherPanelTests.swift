@@ -312,9 +312,15 @@ struct SwitcherPanelTests {
         #expect(labels[1].frame.width >= labels[1].fittingSize.width)
         #expect(labels[1].font == .systemFont(ofSize: Design.Panel.folderSize))
         #expect(Design.Panel.folderSize < Design.Panel.titleSize)
-        #expect(labels[1].textColor == (Design.increasesContrast ? .labelColor : .secondaryLabelColor))
+        #expect(labels[1].textColor == Design.Panel.folderColor())
         let baselines = labels.map { $0.frame.maxY - $0.firstBaselineOffsetFromTop }
         #expect(abs(baselines[0] - baselines[1]) <= 0.5)
+    }
+
+    /// The system does not make the grey stronger by itself.
+    @Test func theFolderIsGreyUnlessTheUserWantsMoreContrast() {
+        #expect(Design.Panel.folderColor(increasesContrast: false) == .secondaryLabelColor)
+        #expect(Design.Panel.folderColor(increasesContrast: true) == .labelColor)
     }
 
     /// The end of the path tells folders apart.
