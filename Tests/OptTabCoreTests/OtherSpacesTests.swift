@@ -26,11 +26,19 @@ struct OtherSpacesTests {
         var unreadable: Set<String> = []
         /// Requests for these never come back in time.
         var hanging: Set<String> = []
+        /// Titles of windows and menu items that are of another process.
+        var foreign: Set<String> = []
+        /// How long finding out the process of one of those takes.
+        var foreignDelay: TimeInterval = 0
+        /// The process whose menu bar this is.
+        var pid: pid_t = 1
         /// Runs once, after the title was read.
         var afterTitle: (title: String, action: () -> Void)?
         /// The title of the item that was pressed.
         private(set) var pressed: String?
         private(set) var requests: [String] = []
+        /// The elements that got a request.
+        private(set) var asked: Set<AXUIElement> = []
         /// Items by position. A reference to an item means its place in the menu, not the item: seen on macOS 27.3.
         private var places: [AXUIElement] = []
         private var attributes: [AXUIElement: [String: Any]] = [:]
@@ -102,10 +110,18 @@ struct OtherSpacesTests {
 
         var reader: WindowCycler.Reader {
             .init(copy: { self.answer($0, $1) }, now: { self.look() }, press: {
-                self.pressed = self.attributes[$0]?[kAXTitleAttribute] as? String
+                self.pressed = self.title($0)
                 return .success
+            }, pid: {
+                guard let title = self.title($0), self.foreign.contains(title) else { return 1 }
+                self.time += self.foreignDelay
+                return 2
             })
         }
+
+        private func title(_ element: AXUIElement) -> String? { attributes[element]?[kAXTitleAttribute] as? String }
+
+        func place(_ index: Int) -> AXUIElement { places[index] }
 
         private func look() -> TimeInterval {
             defer {
@@ -117,6 +133,7 @@ struct OtherSpacesTests {
 
         private func answer(_ element: AXUIElement, _ name: String) -> (error: AXError, value: CFTypeRef?) {
             requests.append(name)
+            asked.insert(element)
             if hanging.contains(name) {
                 time += 1
                 return (.cannotComplete, nil)
@@ -129,7 +146,9 @@ struct OtherSpacesTests {
             case kAXWindowsAttribute: return (.success, here.compactMap { windows[$0] } as CFArray)
             case kAXFocusedWindowAttribute:
                 return focused.flatMap { windows[$0] }.map { (.success, $0) } ?? (.noValue, nil)
-            case kAXMenuBarAttribute: return menu == nil ? (.noValue, nil) : (.success, menuBar())
+            case kAXMenuBarAttribute:
+                guard element == AXUIElementCreateApplication(pid) else { return (.invalidUIElement, nil) }
+                return menu == nil ? (.noValue, nil) : (.success, menuBar())
             default:
                 guard let values = attributes[element] else { return (.invalidUIElement, nil) }
                 if name == kAXTitleAttribute, let after = afterTitle, values[name] as? String == after.title {
@@ -208,7 +227,7 @@ struct OtherSpacesTests {
         let window = try #require(all.first { app.describe($0) == "@" + title })
         app.menu = menu
         if let late { app.afterTitle = (menu.last!, { app.menu = late }) }
-        let done = WindowCycler.pressItem(of: window, in: AXUIElementCreateApplication(1), reader: app.reader)
+        let done = WindowCycler.pressItem(of: window, reader: app.reader)
         #expect(done == (app.pressed != nil))
         return app.pressed
     }
@@ -245,7 +264,7 @@ struct OtherSpacesTests {
         let window = try #require(try WindowCycler.windows(pid: 1, seen: &seen, reader: app.reader).all.last)
         // Its title is read twice: with the menu, and again for the check.
         app.afterTitle = ("b", { app.afterTitle = ("b", { app.menu = ["✓a", "!b"] }) })
-        #expect(!WindowCycler.pressItem(of: window, in: AXUIElementCreateApplication(1), reader: app.reader))
+        #expect(!WindowCycler.pressItem(of: window, reader: app.reader))
         #expect(app.pressed == nil)
     }
 
@@ -257,7 +276,7 @@ struct OtherSpacesTests {
         let window = try #require(try WindowCycler.windows(pid: 1, seen: &seen, reader: app.reader).all.last)
         let before = app.requests.count
         app.delay = delay
-        let done = WindowCycler.pressItem(of: window, in: AXUIElementCreateApplication(1), reader: app.reader)
+        let done = WindowCycler.pressItem(of: window, reader: app.reader)
         #expect(done == isPressed)
         #expect(app.pressed == (isPressed ? "c" : nil))
         // Ten requests take more than the 2 seconds.
@@ -274,7 +293,7 @@ struct OtherSpacesTests {
         var nameless = window
         nameless.menuTitle = ""
         for chosen in [window, nameless] {
-            #expect(!WindowCycler.pressItem(of: chosen, in: AXUIElementCreateApplication(1), reader: app.reader))
+            #expect(!WindowCycler.pressItem(of: chosen, reader: app.reader))
         }
         #expect(app.pressed == nil)
     }
@@ -285,7 +304,7 @@ struct OtherSpacesTests {
         let all = try WindowCycler.windows(pid: 1, seen: &seen, reader: app.reader).all
         #expect(all.map(app.describe) == ["a", "@b"])
         let window = try #require(all.last)
-        #expect(WindowCycler.pressItem(of: window, in: AXUIElementCreateApplication(1), reader: app.reader))
+        #expect(WindowCycler.pressItem(of: window, reader: app.reader))
         #expect(app.pressed == "b")
     }
 
@@ -339,6 +358,61 @@ struct OtherSpacesTests {
         #expect(try app.list(&seen) == ["a", "@new"])
     }
 
+    // MARK: Elements of another process
+
+    @Test func anItemOfAnotherProcessIsNeitherListedNorAsked() throws {
+        let app = app(["a"], here: ["a"], focused: "a", menu: ["✓a", "b", "c"])
+        app.foreign = ["b"]
+        var seen: [AXUIElement] = []
+        #expect(try app.list(&seen) == ["a", "@c"])
+        #expect(!app.asked.contains(app.place(1)))
+    }
+
+    /// The limit for the menu also counts for items that are left out, even the last one.
+    @Test func aMenuWhoseForeignItemsTakeTooLongIsNotUsed() throws {
+        let app = app(["a"], here: ["a"], focused: "a", menu: ["✓a", "b", "c"])
+        app.foreign = ["c"]
+        app.foreignDelay = 0.4
+        var seen: [AXUIElement] = []
+        let read = try WindowCycler.windows(pid: 1, seen: &seen, reader: app.reader)
+        #expect(read.all.map(app.describe) == ["a"])
+        #expect(!read.isComplete)
+    }
+
+    /// Neither as a window that was seen before, nor as the focused one.
+    @Test(arguments: [true, false])
+    func aWindowOfAnotherProcessElsewhereIsNeitherListedNorAsked(isSeen: Bool) throws {
+        let app = app(["a", "b"], here: ["a"], focused: isSeen ? "a" : "b", menu: nil)
+        app.foreign = ["b"]
+        let other = try #require(app.windows["b"])
+        var seen = isSeen ? [other] : []
+        #expect(try WindowCycler.windows(pid: 1, seen: &seen, reader: app.reader).all.map(\.element) == [app.windows["a"]!])
+        #expect(!app.asked.contains(other))
+        #expect(seen == [app.windows["a"]!])
+    }
+
+    /// The menu is read again just before the press.
+    @Test func anItemThatIsNowOfAnotherProcessIsNotPressed() throws {
+        let app = app(["a"], here: ["a"], focused: "a", menu: ["✓a", "b"])
+        var seen: [AXUIElement] = []
+        let window = try #require(try WindowCycler.windows(pid: 1, seen: &seen, reader: app.reader).all.last)
+        app.foreign = ["b"]
+        #expect(!WindowCycler.pressItem(of: window, reader: app.reader))
+        #expect(app.pressed == nil)
+    }
+
+    /// Whatever process the element says it is of: the stand-in elements each have another one.
+    @Test(arguments: [(1, true), (2, false)] as [(pid_t, Bool)])
+    func onlyTheMenuOfTheAppThatWasReadIsUsed(menuOwner: pid_t, isPressed: Bool) throws {
+        let app = app(["a"], here: ["a"], focused: "a", menu: ["✓a", "b"])
+        var seen: [AXUIElement] = []
+        let window = try #require(try WindowCycler.windows(pid: 1, seen: &seen, reader: app.reader).all.last)
+        #expect(window.pid == 1)
+        app.pid = menuOwner
+        #expect(WindowCycler.pressItem(of: window, reader: app.reader) == isPressed)
+        #expect(app.pressed == (isPressed ? "b" : nil))
+    }
+
     // MARK: Tabs
 
     /// Each tab of a window is in the menu, but the panel lists windows, as before.
@@ -385,7 +459,7 @@ struct OtherSpacesTests {
         app.hanging = [attribute]
         var seen: [AXUIElement] = []
         let read = try WindowCycler.windows(pid: 1, seen: &seen, reader: app.reader)
-        #expect(read.all == ["a", "b"].map { AppWindow(element: app.windows[$0]!, isMinimised: false) })
+        #expect(read.all == ["a", "b"].map { AppWindow(element: app.windows[$0]!, pid: 1, isMinimised: false) })
         #expect(read.focused == read.all[1])
         #expect(app.requests.filter { $0 == attribute }.count == 1)
     }

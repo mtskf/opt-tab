@@ -113,7 +113,7 @@ final class SwitchControllerTests {
     private let app = pid_t(1)
     /// Made-up windows: the elements are only compared.
     private let windows = [pid_t(1), 2].map {
-        AppWindow(element: AXUIElementCreateApplication($0), isMinimised: false)
+        AppWindow(element: AXUIElementCreateApplication($0), pid: 1, isMinimised: false)
     }
 
     /// A switch in `app`, with its panel open and the pointer at `pointer` on the screen.
@@ -276,7 +276,7 @@ final class SwitchControllerTests {
     @Test func aSwitchDoesNotWaitForTheLastOneInAnotherApp() throws {
         try hangInASwitch()
         defer { hang.end.signal() }
-        let others = [pid_t(3), 4].map { AppWindow(element: AXUIElementCreateApplication($0), isMinimised: false) }
+        let others = [pid_t(3), 4].map { AppWindow(element: AXUIElementCreateApplication($0), pid: 1, isMinimised: false) }
         reads.windows = others
         #expect(try controller.begin(.next, pid: app + 1))
         controller.tick(optionDown: false, frontmostPID: app + 1)
@@ -458,7 +458,7 @@ final class SwitchControllerTests {
 
     @Test func scrollingUnderTheRestingPointerSelectsNothing() throws {
         try openPanel((1...20).map {
-            AppWindow(element: AXUIElementCreateApplication(pid_t($0)), isMinimised: false)
+            AppWindow(element: AXUIElementCreateApplication(pid_t($0)), pid: 1, isMinimised: false)
         })
         let point = try middle(of: "Window 3")
         try movePointer(to: point)

@@ -82,7 +82,7 @@ struct FolderPlaceTests {
             return AppWindow(
                 element: element(kAXWindowRole, [:], [
                     element(kAXToolbarRole), element(kAXSplitGroupRole, [:], [element(kAXScrollAreaRole)] + parts),
-                ]), isMinimised: false)
+                ]), pid: 1, isMinimised: false)
         }
 
         /// Makes one attribute of a folder in the path bar unreadable.
@@ -107,7 +107,7 @@ struct FolderPlaceTests {
                     guard let value = attributes[element]?[name] else { return (.attributeUnsupported, nil) }
                     return (.success, value as CFTypeRef)
                 },
-                now: { [self] in time }, press: { _ in .failure })
+                now: { [self] in time }, press: { _ in .failure }, pid: { _ in 1 })
         }
     }
 

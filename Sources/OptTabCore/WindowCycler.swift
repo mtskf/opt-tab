@@ -6,6 +6,8 @@ import os
 public struct AppWindow: Equatable, @unchecked Sendable {
     /// The window. If only the Window menu knows it, the place of its item there.
     let element: AXUIElement
+    /// The app whose windows were read, and the only one to act on when this window is chosen.
+    let pid: pid_t
     public let isMinimised: Bool
     /// False also if that is not known.
     public var isFullScreen = false
@@ -45,6 +47,8 @@ public enum WindowCycler {
         /// Seconds on a clock that never goes back.
         var now: () -> TimeInterval
         var press: (AXUIElement) -> AXError
+        /// The process that an element belongs to, nil if that is not known. Asks this process only, not the app.
+        var pid: (AXUIElement) -> pid_t?
 
         static let system = Reader(
             copy: { element, name in
@@ -53,7 +57,11 @@ public enum WindowCycler {
                 return (error, value)
             },
             now: { ProcessInfo.processInfo.systemUptime },
-            press: { AXUIElementPerformAction($0, kAXPressAction as CFString) })
+            press: { AXUIElementPerformAction($0, kAXPressAction as CFString) },
+            pid: { element in
+                var pid: pid_t = 0
+                return AXUIElementGetPid(element, &pid) == .success ? pid : nil
+            })
     }
 
     public enum ReadError: Error {
@@ -82,20 +90,27 @@ public enum WindowCycler {
     ) throws -> Reading {
         var hasFailure = false, gaveUp = false
         let copy = reader.copy
+        let owner = reader.pid
         var reader = reader
         reader.copy = { element, name in
             let answer = copy(element, name)
             if !isOrdinary(answer.error) { hasFailure = true }
             return answer
         }
+        reader.pid = { element in
+            let answer = owner(element)
+            if answer == nil { hasFailure = true }
+            return answer
+        }
         let app = AXUIElementCreateApplication(pid)
         let (error, value) = reader.copy(app, kAXWindowsAttribute)
-        guard error == .success, let elements = value as? [AXUIElement] else {
+        guard error == .success, let answered = value as? [AXUIElement] else {
             log.error("Reading windows of pid \(pid) failed: AXError \(error.rawValue)")
             throw error == .apiDisabled ? ReadError.notAllowed : .failed
         }
+        let elements = answered.filter { belongs($0, to: pid, reader) }
         var here = try elements
-            .map { AppWindow(element: $0, isMinimised: try isMinimised($0, reader)) }
+            .map { AppWindow(element: $0, pid: pid, isMinimised: try isMinimised($0, reader)) }
             .filter { try isSwitchable($0, reader) }
 
         let focusedElement = try attribute(app, kAXFocusedWindowAttribute, reader).flatMap(element)
@@ -110,7 +125,7 @@ public enum WindowCycler {
                 marked[index].isFullScreen = try isFullScreen(marked[index].element, reader)
             }
             away = try windowsElsewhere(
-                app, here: marked, listed: elements, focused: focusedElement, seen: seen,
+                pid, here: marked, listed: elements, focused: focusedElement, seen: seen,
                 gaveUp: &gaveUp, reader)
             here = marked
             seen = (here + away.filter { $0.menuTitle == nil }).map(\.element)
@@ -132,21 +147,22 @@ public enum WindowCycler {
     /// Window menu has. `listed` is all that macOS did list, with the dialogs that are not in `here`.
     /// Sets `gaveUp` if reading the menu took too long.
     private static func windowsElsewhere(
-        _ app: AXUIElement, here: [AppWindow], listed: [AXUIElement], focused: AXUIElement?,
+        _ pid: pid_t, here: [AppWindow], listed: [AXUIElement], focused: AXUIElement?,
         seen: [AXUIElement], gaveUp: inout Bool, _ reader: Reader
     ) throws -> [AppWindow] {
         var away: [AppWindow] = []
         // An app also reports its focused window when that is on another Space.
         for element in seen + [focused].compactMap({ $0 })
-        where !listed.contains(element) && !away.contains(where: { $0.element == element }) {
-            var window = AppWindow(element: element, isMinimised: try isMinimised(element, reader))
+        where !listed.contains(element) && !away.contains(where: { $0.element == element })
+            && belongs(element, to: pid, reader) {
+            var window = AppWindow(element: element, pid: pid, isMinimised: try isMinimised(element, reader))
             // A closed window has no subrole any more.
             guard try isSwitchable(window, reader) else { continue }
             window.isFullScreen = try isFullScreen(element, reader)
             window.isOnOtherSpace = true
             away.append(window)
         }
-        let readMenu = try windowMenu(of: app, within: menuTimeLimit, reader)
+        let readMenu = try windowMenu(of: pid, within: menuTimeLimit, reader)
         if readMenu == nil { gaveUp = true }
         let menu = readMenu ?? []
         guard !menu.isEmpty || !away.isEmpty else { return [] }
@@ -179,7 +195,8 @@ public enum WindowCycler {
         // A window can have a tab with its own title, and is not that tab.
         let isTab = away.indices.map { takeHidden(windows[$0].title, exceptIn: $0) }
         return zip(away, isTab).filter { !$1 }.map(\.0) + rest.map { index in
-            var window = AppWindow(element: menu[index].element, isMinimised: menu[index].item.isMinimised)
+            var window = AppWindow(
+                element: menu[index].element, pid: pid, isMinimised: menu[index].item.isMinimised)
             window.isOnOtherSpace = true
             window.menuTitle = menu[index].item.title
             return window
@@ -193,7 +210,7 @@ public enum WindowCycler {
     /// menu depends on the language. Empty if there are none, nil if finding them takes longer than `limit`.
     /// Nothing is asked after that, but the answer to the last question can still take its own time.
     private static func windowMenu(
-        of app: AXUIElement, within limit: TimeInterval, _ reader: Reader
+        of pid: pid_t, within limit: TimeInterval, _ reader: Reader
     ) throws -> [MenuItem]? {
         let end = reader.now() + limit
         func inTime<T>(_ request: @autoclosure () throws -> T) throws -> T {
@@ -206,12 +223,14 @@ public enum WindowCycler {
             try inTime(children(of: title, reader)).flatMap { try inTime(children(of: $0, reader)) }
         }
         do {
+            let app = AXUIElementCreateApplication(pid)
             guard let bar = try inTime(attribute(app, kAXMenuBarAttribute, reader)).flatMap(element)
             else { return [] }
             // From the right, because the menu is near that end. The first one is the Apple menu.
             for title in try inTime(children(of: bar, reader)).dropFirst().reversed() {
                 let found: [MenuItem] = try items(of: title).compactMap { item in
-                    guard try inTime(isWindowItem(item, reader)) else { return nil }
+                    guard try inTime(belongs(item, to: pid, reader)), try inTime(isWindowItem(item, reader))
+                    else { return nil }
                     let mark = try inTime(attribute(item, kAXMenuItemMarkCharAttribute, reader)) as? String
                     return (item, .init(title: try inTime(Self.title(item, reader)), mark: mark))
                 }
@@ -222,6 +241,14 @@ public enum WindowCycler {
             return nil
         }
         return []
+    }
+
+    /// An app answers with any element it likes. One of another process is left out before anything is asked of it,
+    /// or an app could bring another app's window to the front. No app has been seen doing this.
+    private static func belongs(_ element: AXUIElement, to pid: pid_t, _ reader: Reader) -> Bool {
+        let owner = reader.pid(element)
+        if owner != pid { log.error("Left out an element of pid \(owner ?? -1) in the answer of pid \(pid)") }
+        return owner == pid
     }
 
     /// Whether a menu item brings a window to the front, and is not another command.
@@ -329,11 +356,7 @@ public enum WindowCycler {
     /// For a window that only the Window menu knows, presses its item, without opening the menu.
     @discardableResult
     public static func activate(_ window: AppWindow) -> Bool {
-        if window.menuTitle != nil {
-            var pid: pid_t = 0
-            AXUIElementGetPid(window.element, &pid)
-            return pressItem(of: window, in: AXUIElementCreateApplication(pid), reader: .system)
-        }
+        if window.menuTitle != nil { return pressItem(of: window, reader: .system) }
         // Read again: the state may have changed while the panel was open.
         if (try? isMinimised(window.element, .system)) ?? false,
            !set(window.element, kAXMinimizedAttribute, false) { return false }
@@ -347,9 +370,9 @@ public enum WindowCycler {
     /// window can have been opened, closed or renamed, and the place can now be that of another window, or of a
     /// command such as Merge All Windows. So this reads the menu again and looks for the title. Without it, it
     /// does nothing: the menu does not tell whether the window was renamed or closed.
-    static func pressItem(of window: AppWindow, in app: AXUIElement, reader: Reader) -> Bool {
+    static func pressItem(of window: AppWindow, reader: Reader) -> Bool {
         guard let chosenTitle = window.menuTitle, !chosenTitle.isEmpty else { return false }
-        let items = ((try? windowMenu(of: app, within: pressTimeLimit, reader)) ?? [])
+        let items = ((try? windowMenu(of: window.pid, within: pressTimeLimit, reader)) ?? [])
             .filter { $0.item.title == chosenTitle }.map(\.element)
         // Of several with the title, the one that was chosen, if it is still in its place. The menu can also
         // change while it is read, so the item is read once more, last of all what it does.

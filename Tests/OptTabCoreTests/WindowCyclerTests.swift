@@ -18,17 +18,25 @@ struct WindowCyclerTests {
         var failures: [String: Failure] = [:]
         /// Positions of the windows that are dialogs. The second window has the focus, the third is main.
         var dialogs: Set<Int> = []
+        /// Positions of the windows that are of another process, and of those whose process is not known.
+        var foreign: Set<Int> = [], unknown: Set<Int> = []
         private(set) var requests: [String] = []
+        /// The elements that got a request.
+        private(set) var asked: Set<AXUIElement> = []
         private var time: TimeInterval = 0
 
-        var listed: [AppWindow] { windows.map { AppWindow(element: $0, isMinimised: false) } }
+        var listed: [AppWindow] { windows.map { AppWindow(element: $0, pid: 1, isMinimised: false) } }
 
         var reader: WindowCycler.Reader {
-            .init(copy: { self.answer($0, $1) }, now: { self.time }, press: { _ in .failure })
+            .init(copy: { self.answer($0, $1) }, now: { self.time }, press: { _ in .failure }, pid: {
+                let index = self.windows.firstIndex(of: $0) ?? -1
+                return self.unknown.contains(index) ? nil : self.foreign.contains(index) ? 2 : 1
+            })
         }
 
         private func answer(_ element: AXUIElement, _ name: String) -> (error: AXError, value: CFTypeRef?) {
             requests.append(name)
+            asked.insert(element)
             if let failure = failures[name] {
                 time += failure.after
                 return (failure.error, nil)
@@ -89,6 +97,34 @@ struct WindowCyclerTests {
         #expect(shown == .showPanel)
         let end = byClick ? state.choose(0) : state.tick(now: 2, optionDown: false, frontmostPID: 1)
         #expect(end == .commit(app.listed[2]))
+    }
+
+    // MARK: Windows of another process
+
+    /// An app can answer with any element. The second window has the focus, so that way in is closed too.
+    @Test func aWindowOfAnotherProcessIsNeitherListedNorAsked() throws {
+        let app = FakeApp()
+        app.foreign = [1]
+        var seen = [app.windows[1]]
+        let read = try WindowCycler.windows(pid: 1, seen: &seen, reader: app.reader)
+        #expect(read.all == [app.listed[0], app.listed[2]])
+        #expect(read.all.allSatisfy { $0.pid == 1 })
+        #expect(read.focused == nil)
+        #expect(read.behind == app.listed[2])
+        #expect(!app.asked.contains(app.windows[1]))
+        #expect(!seen.contains(app.windows[1]))
+        // The app's own windows are all known.
+        #expect(read.isComplete)
+    }
+
+    /// It may be the app's own, so the app cannot be said to have no windows.
+    @Test func aWindowOfAnUnknownProcessIsLeftOutAndTheReadIsIncomplete() throws {
+        let app = FakeApp()
+        app.unknown = [0, 1, 2]
+        let read = try readWindows(app.reader)
+        #expect(read.all.isEmpty)
+        #expect(app.asked.isDisjoint(with: app.windows))
+        #expect(!read.isComplete)
     }
 
     // MARK: Time-outs
