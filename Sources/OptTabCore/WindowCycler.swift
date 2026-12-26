@@ -15,6 +15,8 @@ public struct AppWindow: Equatable, @unchecked Sendable {
     public var isOnOtherSpace = false
     /// Only for a window that the Window menu alone knows: the title of its item.
     var menuTitle: String?
+    /// Its title is the one in the Window menu, which can lack what the title of a window has.
+    public var isKnownOnlyFromMenu: Bool { menuTitle != nil }
 
     /// Same window, whatever its state. AXUIElement compares with CFEqual.
     public static func == (lhs: AppWindow, rhs: AppWindow) -> Bool {

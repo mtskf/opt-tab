@@ -37,9 +37,8 @@ words `(Incognito)`, `(InPrivate)` or `（シークレット モード）`, whic
 as `(Guest)` or the words in another language, stays as text after the title.
 
 A private window that OptTab knows only from the [Window menu](#windows-on-other-spaces) has no hat, because
-its title there usually lacks the browser's name and words. So a row without a hat can still be a private window.
-And a page there with a name of exactly the form `Page - Google Chrome (Incognito)` gets a hat although its
-window need not be private.
+the browser's words are usually missing there, and similar words can be a part of the page's name. So a row
+without a hat can still be a private window.
 
 A title that is too long for its row is cut at its end. A mark or profile after it stays whole, unless it
 is longer than the row by itself. So long titles that start alike can look the same, and a project's name at

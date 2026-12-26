@@ -207,6 +207,23 @@ final class SwitchControllerTests {
         #expect(try await activations() == [windows[1]])
     }
 
+    /// In the menu, Chrome does not add its mark, so these words can be from the page.
+    @Test func aTitleFromTheWindowMenuGetsNoIconForAPrivateWindow() throws {
+        var fromMenu = windows[1]
+        fromMenu.menuTitle = "Page - Google Chrome (Incognito)"
+        try openPanel(
+            [windows[0], fromMenu], titles: ["Page - Google Chrome (Incognito)", "Page - Google Chrome (Incognito)"],
+            appName: "Google Chrome", bundleID: "com.google.Chrome")
+        func texts(_ row: NSView) -> [String] { row.subviews.compactMap { ($0 as? NSTextField)?.stringValue } }
+        func icons(_ row: NSView) -> Int { row.subviews.filter { $0 is NSImageView }.count }
+        let window = try view("Page (Incognito), current window"), item = try view("Page (Incognito)")
+        #expect(texts(window) == ["Page"])
+        #expect(icons(window) == 2) // With the dot.
+        #expect(texts(item) == ["Page", "(Incognito)"])
+        #expect(icons(item) == 0)
+        close()
+    }
+
     /// The switch must end for the controller too, or its timer and hotkeys would stay.
     @Test func theOnlyCurrentWindowClosesThePanelAndSwitchesNowhere() async throws {
         try openPanel([windows[0]])

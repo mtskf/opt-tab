@@ -33,7 +33,11 @@ public struct ShortTitle: Equatable {
     private static let incognitoMarks: Set = ["Incognito", "InPrivate", "シークレット モード"]
 
     /// One for each title, in the same order. A title that could not be read is empty and stays so.
-    public static func list(of titles: [String], appName: String, bundleID: String?) -> [ShortTitle] {
+    /// `menuTitles` has the positions of those from the Window menu. Chrome leaves its name and marks out
+    /// there, so what looks like a mark can be a part of the page's name, and stays as text.
+    public static func list(
+        of titles: [String], menuTitles: Set<Int> = [], appName: String, bundleID: String?
+    ) -> [ShortTitle] {
         guard !appName.isEmpty else { return titles.map { ShortTitle(page: $0) } }
         if bundleID == "com.apple.Safari", let profile = sharedSafariProfile(of: titles) {
             return titles.map { title in
@@ -43,20 +47,23 @@ public struct ShortTitle: Equatable {
             }
         }
         if let bundleID, chromiumBrowsers.contains(bundleID) {
-            return chromiumList(of: titles, appName: appName)
+            return chromiumList(of: titles, menuTitles: menuTitles, appName: appName)
         }
         return titles.map { ShortTitle(page: withoutName($0, appName) ?? withoutNameAtStart($0, appName)) }
     }
 
-    private static func chromiumList(of titles: [String], appName: String) -> [ShortTitle] {
+    private static func chromiumList(
+        of titles: [String], menuTitles: Set<Int>, appName: String
+    ) -> [ShortTitle] {
         let parts = titles.map { split($0, at: appName) }
         // Compared without the separator. A window that names the browser but no profile also makes the others
         // worth telling apart. But without the browser's name, as in the Window menu, the profile is unknown.
         let profiles = Set(parts.compactMap { $0?.profile.dropFirst(" – ".count) })
-        return zip(titles, parts).map { title, parts in
+        return zip(titles, parts).enumerated().map { index, title in
+            let (title, parts) = title
             guard let parts else { return ShortTitle(page: withoutNameAtStart(title, appName)) }
             let profile = profiles.count > 1 ? parts.profile : ""
-            return isIncognito(parts.mark)
+            return isIncognito(parts.mark) && !menuTitles.contains(index)
                 ? ShortTitle(page: parts.page, incognito: parts.mark, ending: profile)
                 : ShortTitle(page: parts.page, ending: parts.mark + profile)
         }
