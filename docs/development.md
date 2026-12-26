@@ -77,9 +77,19 @@ registered. If it does not, watch the [log](#logs) while pressing ⌥⇥ in an a
 Automated tests cover the selection logic, including one window, no window and the pointer, which windows of other
 Spaces are listed and where Finder's folders are, with stand-in apps, the panel's rows, short titles, header, gear, scrolling and size, the menu
 item for the icon, what opening OptTab again does, and restoring and raising the test app's windows.
-They do not cover the keys, the mouse and the system settings below. Items 1 to 4 and the long list in 5
-were checked once with test windows on macOS 27.3, in dark mode, but only the arrows went through the
-whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome, Finder and VS Code:
+They do not cover the keys, the mouse and the system settings below. Most items were checked in December 2026 on
+macOS 27.3, with test windows and mostly with keys and clicks sent by a script. These parts have not been tested yet:
+
+- 9 to 12, everything with VoiceOver, and all steps that remove the access.
+- 5: the long list in VS Code.
+- 6: the quick taps in Chrome and Finder. A switch between a full screen window and a desktop window of Chrome
+  sometimes brought VS Code to the front, while that was in full screen too. The cause is not known yet.
+- 15: the panel used to stay behind the menu. This was fixed later, and checked only with a test program that sends the
+  click to the panel.
+- 17: the dialog that the panel does not list.
+- 20: the second profile, the Guest window and Obsidian.
+
+Repeat 1 to 5 for Chrome, Finder and VS Code:
 
 1. Open 3 or more windows. Hold ⌥ and press ⇥ repeatedly: every window is reached, and it wraps.
    Repeat with ⇧, with ↑ and ↓, and with ← and →. No window changes until ⌥ is released.
@@ -136,8 +146,9 @@ whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome,
 15. Hold ⌥, press ⇥ and click the gear: the panel closes, the menu opens in its place, and the app in
     front stays in front. Release ⌥: the menu stays open and no window changes. Choose an item, and
     separately close the menu with Esc and with a click elsewhere. Then type: the text goes to the same
-    window as before. Repeat with a long click on the gear, on a second display, and with VoiceOver,
-    which reads the gear as Settings.
+    window as before. Press the gear and keep the button down: the menu opens. Release over an item: it is
+    chosen. Do it again and release outside the menu: it closes. Repeat the first step on a second display,
+    and with VoiceOver, which reads the gear as Settings.
 16. Turn off Show Icon in Menu Bar, once from the menu bar and once from the gear: the icon goes away
     and ⌥⇥ still works. Open OptTab again from Finder: the icon is back, the setting is checked, and no
     guide appears. Hide the icon, quit OptTab and open it: the icon stays hidden. Open it again: the
@@ -168,5 +179,5 @@ whole list, not ⇥. The rest has not been tested yet. Repeat 1 to 5 for Chrome,
     in others. Hold ⌥ and press ⇥: each row gets the place of its folder in small grey text, with `/` at the end,
     and neither the rows nor the selection move. Repeat with a file selected, with one window minimised, and with a search: the search
     has only its title. With VoiceOver, the place is read after the title. Tap ⌥⇥ quickly, and separately
-    release ⌥ as soon as the panel shows: the switch is as quick as in another app. Hide the path bar: the rows
-    have only their titles.
+    release ⌥ as soon as the panel shows: the switch is as quick as in another app. Hide the path bar: Finder
+    hides it only in the front window, and only the row of that window has just its title.

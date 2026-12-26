@@ -255,18 +255,24 @@ public final class SwitcherPanel: NSPanel {
         fade(to: 1, duration: Design.Motion.fadeIn)
     }
 
-    /// Fades out and then forgets what it showed. The caller does not wait for the fade.
-    public func dismiss() {
+    /// Forgets what it showed, after a fade that the caller does not wait for. Without the fade, the panel is off
+    /// the screen when this returns.
+    public func dismiss(animated: Bool = true) {
         guard isOpen else { return }
         isOpen = false
+        guard animated else { return clear() }
         fade(to: 0, duration: Design.Motion.fadeOut) { [weak self] in
             // A new switch may have opened the panel again in the meantime.
             guard let self, !isOpen else { return }
-            orderOut(nil)
-            removeRows()
-            appIcon.image = nil
-            appName.stringValue = ""
+            clear()
         }
+    }
+
+    private func clear() {
+        orderOut(nil)
+        removeRows()
+        appIcon.image = nil
+        appName.stringValue = ""
     }
 
     private func fade(to alpha: CGFloat, duration: TimeInterval, then: (() -> Void)? = nil) {
