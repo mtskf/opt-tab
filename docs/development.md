@@ -30,8 +30,9 @@ This package does not set those paths.
 ## Signing with a certificate
 
 The default signature is ad hoc. macOS then usually ties the permission to that exact build, so
-expect to grant it again after each rebuild: remove the old entry from the list first. A
-self-signed certificate should avoid this (not tested here):
+expect to grant it again after each rebuild: remove the old entry from the list first. Signing every
+build with the same self-signed certificate avoids this: on macOS 27.3.1, the permission stayed after a
+build with changed code replaced the app. To set it up:
 
 1. In Keychain Access, choose Certificate Assistant > Create a Certificate.
 2. Enter a name, for example `OptTab Local`; Identity Type: Self-Signed Root; Certificate Type:
@@ -86,10 +87,12 @@ registered. If it does not, watch the [log](#logs) while pressing ⌥⇥ in an a
 
 Automated tests cover the selection logic, including one window, no window and the pointer, which windows of other
 Spaces are listed and where Finder's folders are, with stand-in apps, the panel's rows, short titles, header, gear, scrolling and size, the menu
-item for the icon, what opening OptTab again does, and restoring and raising the test app's windows.
+items for the icon and the appearance, what opening OptTab again does, and restoring and raising the test app's windows.
 They do not cover the keys, the mouse and the system settings below. Most items were checked in December 2026 on
 macOS 27.3, with test windows and mostly with keys and clicks sent by a script. These parts have not been tested yet:
 
+- 8: everything about Appearance in the app itself. A test program showed only that the panel can be read in light
+  mode over white and black while macOS is dark, and that macOS keeps its own appearance for the menu bar item.
 - 9 to 12, everything with VoiceOver, and all steps that remove the access.
 - 5: the long list in VS Code.
 - 6: the quick taps in Chrome and Finder. A switch between a full screen window and a desktop window of Chrome
@@ -119,7 +122,11 @@ Repeat 1 to 5 for Chrome, Finder and VS Code:
    Repeat with a window on another desktop instead of full screen.
 7. Quit the app, or close a window, while the panel is open: the panel goes away or the switch does
    nothing.
-8. Switch between light and dark mode while OptTab runs: the panel follows.
+8. With Appearance on Auto, switch macOS between light and dark mode while OptTab runs: the panel, the guide
+   and the menu follow. Choose Light, and separately Dark, once from the menu bar and once from the gear: all
+   three change at once, stay so when macOS switches, and are easy to read over light and dark windows. The
+   choice has the check mark, also after quitting and opening OptTab again. The menu bar icon keeps the colour
+   of the other icons there, whatever the setting. Choose Auto: OptTab follows macOS again.
 9. Open OptTab without any access: the guide appears at the side of the screen, above other windows, and
    System Settings does not open by itself. Go through the slides and back. Drag the guide by its
    background. Hold ⌥ and press ⇥: OptTab stays in the background. Choose Open System Settings: the
