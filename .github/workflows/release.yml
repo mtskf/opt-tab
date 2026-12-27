@@ -39,7 +39,7 @@ jobs:
         run: |
           scripts/build-app.sh
           swift run LiveTest --strings build/OptTab.app
-          lipo build/OptTab.app/Contents/MacOS/OptTab -verify_arch arm64 x86_64
+          [ "$(lipo -archs build/OptTab.app/Contents/MacOS/OptTab)" = "x86_64 arm64" ]
           ditto -c -k --keepParent build/OptTab.app build/OptTab.zip
 
       - name: Publish
