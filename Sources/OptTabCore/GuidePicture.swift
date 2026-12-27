@@ -179,14 +179,14 @@ final class GuidePicture: NSView {
         return words(parts.first) + [view] + words(parts.dropFirst().first)
     }
 
-    /// The last step, with the name of the button in bold.
+    /// The last step, with the name of the button in bold, which macOS translates in some languages.
     private static func confirmation() -> NSView {
         let label = NSTextField.label(
             L10n.text("Review each action and click OK, then allow."), size: Settings.textSize)
         let text = NSMutableAttributedString(attributedString: label.attributedStringValue)
         text.addAttribute(
             .font, value: NSFont.systemFont(ofSize: Settings.textSize, weight: .bold),
-            range: (text.string as NSString).range(of: "OK"))
+            range: (text.string as NSString).range(of: L10n.text("OK")))
         label.attributedStringValue = text
         return label
     }

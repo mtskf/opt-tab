@@ -34,14 +34,38 @@ import OptTabCore
         passed = passed && condition
     }
     guard let bundle = Bundle(path: app) else { print("FAIL no bundle at \(app)"); exit(1) }
-    for (system, expected) in [("ja-AU", "ja"), ("en-AU", "en"), ("fr-FR", "en")] {
+    let next = ["en": "Next", "ja": "次へ", "zh-Hans": "下一步"]
+    // Traditional Chinese gets English like any other language, not the simplified text.
+    for (system, expected) in [
+        ("ja-AU", "ja"), ("en-AU", "en"), ("fr-FR", "en"), ("ko-KR", "en"),
+        ("zh-Hans-CN", "zh-Hans"), ("zh-Hans-AU", "zh-Hans"),
+        ("zh-Hant", "en"), ("zh-Hant-TW", "en"), ("zh-Hant-HK", "en"), ("zh-TW", "en"), ("zh-HK", "en"),
+    ] {
         let chosen = Bundle.preferredLocalizations(
             from: bundle.localizations, forPreferences: [system]).first
         check("system language \(system) uses \(expected)", chosen == expected)
         guard let path = bundle.path(forResource: expected, ofType: "lproj"),
               let strings = Bundle(path: path) else { check("\(expected) loads", false); continue }
         let text = strings.localizedString(forKey: "Next", value: nil, table: nil)
-        check("\(expected) text is \(text)", text == (expected == "ja" ? "次へ" : "Next"))
+        check("\(expected) text is \(text)", text == next[expected])
+    }
+    // A missing translation silently falls back to English. The keys are the English text.
+    func translations(_ language: String) -> [String: String] {
+        bundle.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: language)
+            .flatMap { NSDictionary(contentsOfFile: $0) as? [String: String] } ?? [:]
+    }
+    /// The places for names and numbers, which can come in another order.
+    func placeholders(_ text: String) -> [String] {
+        text.matches(of: #/%(?:\d\$)?[@d]/#).map { String($0.output) }.sorted()
+    }
+    let languages = ["ja", "zh-Hans"]
+    let keys = Set(languages.flatMap { translations($0).keys })
+    for language in languages {
+        let texts = translations(language)
+        let missing = keys.filter { (texts[$0] ?? "").isEmpty }.sorted()
+        check("\(language) has all \(keys.count) texts \(missing)", !keys.isEmpty && missing.isEmpty)
+        let different = texts.filter { placeholders($0.key) != placeholders($0.value) }.keys.sorted()
+        check("\(language) keeps the placeholders \(different)", different.isEmpty)
     }
     let notices = bundle.url(forResource: "THIRD-PARTY-NOTICES", withExtension: "txt")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""

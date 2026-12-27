@@ -44,6 +44,7 @@ import OptTabCore
     }
     let long = "A long made-up document title that does not fit on one line of the panel - project - Editor"
     let longJapanese = "架空の資料 とても長い日本語のウィンドウ名で一行には収まらないもの - 確認待ちの下書き.md"
+    let longChinese = "虚构的资料 一个非常长的中文窗口标题在面板的一行里无法完整显示 - 等待确认的草稿.md"
     typealias Folder = (title: String, place: String?, kind: Kind)
     let samples: [(
         language: String, app: String, windows: [(String, Kind)], spoken: [String], noWindows: String,
@@ -72,6 +73,17 @@ import OptTabCore
             ("一行の半分より長い名前を持つ架空のフォルダ", "~/Dev/庭の計画/2026/契約書/", .minimised),
             (longJapanese, "~/Dev/庭の計画/", .open), ("“予算”を検索中", nil, .open), ("アプリケーション", "/", .open),
          ], spokenFolder: "書類、場所は ~/Dev/庭の計画/、現在のウィンドウ"),
+        (language: "zh-Hans", app: "表格", windows: [
+            ("2026 - 预算", .open), ("2025 - 预算", .open), (longChinese, .fullScreen),
+            (longChinese, .minimised), ("", .minimised),
+        ], spoken: ["设置", "2026 - 预算，当前窗口", "\(longChinese)，全屏幕", "未命名窗口，已最小化"],
+         noWindows: "没有打开的窗口",
+         folders: [
+            ("文稿", "~/Dev/花园计划/", .open), ("文稿", "~/", .open),
+            ("文稿", "~/Dev/一个名称非常长的文件夹/另一个名称非常长的文件夹/虚构的客户/2026/合同/", .fullScreen),
+            ("一个名称超过半行长度的虚构文件夹示例", "~/Dev/花园计划/2026/合同/", .minimised),
+            (longChinese, "~/Dev/花园计划/", .open), ("正在搜索“预算”", nil, .open), ("应用程序", "/", .open),
+         ], spokenFolder: "文稿，位于~/Dev/花园计划/，当前窗口"),
     ]
 
     for sample in samples {
@@ -176,7 +188,7 @@ import OptTabCore
         ("app-missing", guide(.needsApp("Finder"))),
         ("all-apps-needed", guide(.needsAllApps("Finder"))), ("refused", guide(.refused("Finder"))),
     ]
-    for language in ["ja", "en"] {
+    for language in ["ja", "en", "zh-Hans"] {
         useLanguage(language)
         for (name, mode) in modes {
             setMode(mode)
@@ -202,9 +214,14 @@ import OptTabCore
                         }
                     }
                     // A missing translation silently falls back to English.
-                    if language == "ja" {
+                    if language != "en" {
                         let english = untranslated(in: view)
-                        check("\(file) is in Japanese", english.isEmpty, english.joined(separator: "; "))
+                        check("\(file) is translated", english.isEmpty, english.joined(separator: "; "))
+                    }
+                    if flow.page == .permission, perApp {
+                        let name = language == "zh-Hans" ? "好" : "OK"
+                        let bold = boldParts(in: view)
+                        check("\(file) has only the button \(name) in bold", bold == [name], "\(bold)")
                     }
                 }
             }
@@ -269,7 +286,7 @@ import OptTabCore
     return [frames[0].midY, frames[1].maxY, frames[2].midY].map { $0.rounded() }
 }
 
-/// The headline, message and main button if they have no kana or kanji.
+/// The headline, message and main button if they have no Japanese or Chinese characters.
 @MainActor private func untranslated(in view: NSView) -> [String] {
     let parts = PermissionGuide.fixedParts
     return textViews(in: view).map(\.view)
@@ -278,6 +295,20 @@ import OptTabCore
         .filter {
             $0.range(of: "[\\p{Hiragana}\\p{Katakana}\\p{Han}]", options: .regularExpression) == nil
         }
+}
+
+/// The bold parts of the texts that are not bold as a whole.
+@MainActor private func boldParts(in view: NSView) -> [String] {
+    textViews(in: view).compactMap { $0.view as? NSTextField }.flatMap { field -> [String] in
+        let text = field.attributedStringValue
+        var parts: [String] = []
+        text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { font, range, _ in
+            guard range.length < text.length, let font = font as? NSFont,
+                  font.fontDescriptor.symbolicTraits.contains(.bold) else { return }
+            parts.append(text.attributedSubstring(from: range).string)
+        }
+        return parts
+    }
 }
 
 @MainActor private func accessibilityLabels(in view: NSView?) -> [String] {

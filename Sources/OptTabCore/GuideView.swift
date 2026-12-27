@@ -149,7 +149,7 @@ final class GuideView: NSView {
         let style = NSMutableParagraphStyle()
         style.alignment = .center
         style.lineBreakMode = .byWordWrapping
-        // The same for English and Japanese, whose fonts differ in height.
+        // The same for every language, because their fonts differ in height.
         style.minimumLineHeight = Metrics.lineHeight
         style.maximumLineHeight = Metrics.lineHeight
         return NSAttributedString(string: string, attributes: [

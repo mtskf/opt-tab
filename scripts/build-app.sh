@@ -8,7 +8,7 @@ swift build -c release --product OptTab
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/OptTab" "$app/Contents/MacOS/OptTab"
-cp -R Resources/en.lproj Resources/ja.lproj "$app/Contents/Resources/"
+cp -R Resources/*.lproj "$app/Contents/Resources/"
 # The licence of the Incognito icon must come with every copy of the app.
 cp THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/"
 
