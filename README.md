@@ -36,7 +36,7 @@ needs. OptTab does nothing without that permission. It needs no Screen Recording
 permission.
 
 After a rebuild, expect to grant the permission again: remove the old entry from the list first. Signing
-with [your own certificate](docs/development.md#signing-with-a-certificate) should avoid this (untested).
+every build with [your own certificate](docs/development.md#signing-with-a-certificate) avoids this.
 
 ### Permission
 
