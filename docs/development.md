@@ -21,7 +21,7 @@ The full screen test takes over the screen for about 20 seconds.
 Rendering also checks that the panel follows a light or dark mode change and looks different in the
 two modes, that VoiceOver gets the panel's texts in every language, with the place of a Finder folder and
 the words of a private browser window, that the guide's headline, message and main button are
-translated, that no text of the guide is cut off or covered, and that its text and main button stay in place from slide to slide. It fails if an image cannot be drawn. Glass is drawn as
+translated, that the button named in its last step is in bold, that no text of the guide is cut off or covered, and that its text and main button stay in place from slide to slide. It fails if an image cannot be drawn. Glass is drawn as
 a flat fill in these images, so they do not show how translucent the panel is on screen.
 
 The linker may warn about missing search paths under `/Library/Developer/CommandLineTools/Developer`.

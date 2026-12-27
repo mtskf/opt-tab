@@ -218,6 +218,11 @@ import OptTabCore
                         let english = untranslated(in: view)
                         check("\(file) is translated", english.isEmpty, english.joined(separator: "; "))
                     }
+                    if flow.page == .permission, perApp {
+                        let name = language == "zh-Hans" ? "好" : "OK"
+                        let bold = boldParts(in: view)
+                        check("\(file) has only the button \(name) in bold", bold == [name], "\(bold)")
+                    }
                 }
             }
             check("text and button stay in place on the slides in \(language)",
@@ -290,6 +295,20 @@ import OptTabCore
         .filter {
             $0.range(of: "[\\p{Hiragana}\\p{Katakana}\\p{Han}]", options: .regularExpression) == nil
         }
+}
+
+/// The bold parts of the texts that are not bold as a whole.
+@MainActor private func boldParts(in view: NSView) -> [String] {
+    textViews(in: view).compactMap { $0.view as? NSTextField }.flatMap { field -> [String] in
+        let text = field.attributedStringValue
+        var parts: [String] = []
+        text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { font, range, _ in
+            guard range.length < text.length, let font = font as? NSFont,
+                  font.fontDescriptor.symbolicTraits.contains(.bold) else { return }
+            parts.append(text.attributedSubstring(from: range).string)
+        }
+        return parts
+    }
 }
 
 @MainActor private func accessibilityLabels(in view: NSView?) -> [String] {
