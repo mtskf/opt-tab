@@ -48,6 +48,10 @@
 "Hotkeys could not be registered" = "无法注册快捷键";
 "Include Minimised Windows" = "包括最小化的窗口";
 "Show Icon in Menu Bar" = "在菜单栏中显示图标";
+"Appearance" = "外观";
+"Auto" = "自动";
+"Light" = "浅色";
+"Dark" = "深色";
 "Launch at Login" = "登录时打开";
 "Accessibility: Allowed" = "辅助功能：已允许";
 "Accessibility: Not Allowed…" = "辅助功能：未允许…";

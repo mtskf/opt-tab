@@ -2,7 +2,7 @@ import AppKit
 import OptTabCore
 
 /// Draws the interface into PNG files with made-up titles. Nothing is shown on screen.
-/// Appearance and language are forced here only; the app follows the system.
+/// The language is forced here only. The appearance is set in the same way as by the app's setting.
 @MainActor func renderReviewImages(to directory: String, resources: String) {
     NSApplication.shared.setActivationPolicy(.prohibited)
     var failures = 0

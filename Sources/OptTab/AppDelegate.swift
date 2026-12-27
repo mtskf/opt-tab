@@ -17,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The last active app other than this one.
     private var lastApp: NSRunningApplication?
 
+    /// Before anything is shown.
+    func applicationWillFinishLaunching(_ notification: Notification) { applyAppearance() }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         WindowCycler.setMessagingTimeout()
         controller = SwitchController(
@@ -100,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Include Minimised Windows", #selector(toggleMinimised),
                           on: SettingsStore.includeMinimised))
         menu.addItem(item("Show Icon in Menu Bar", #selector(toggleIcon), on: SettingsStore.showsIcon))
+        menu.addItem(appearanceItem())
         menu.addItem(item("Launch at Login", #selector(toggleLogin),
                           on: SMAppService.mainApp.status == .enabled))
         menu.addItem(.separator())
@@ -110,6 +114,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(item("Quit OptTab", #selector(quit)))
+    }
+
+    private func appearanceItem() -> NSMenuItem {
+        let parent = NSMenuItem(title: L10n.text("Appearance"), action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        for appearance in Appearance.allCases {
+            let choice = item(appearance.title, #selector(chooseAppearance),
+                              on: appearance == SettingsStore.appearance)
+            choice.representedObject = appearance
+            submenu.addItem(choice)
+        }
+        parent.submenu = submenu
+        return parent
     }
 
     private func label(_ title: String) -> NSMenuItem {
@@ -149,6 +166,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setIconVisible(_ visible: Bool) {
         SettingsStore.showsIcon = visible
         showIcon(visible)
+    }
+
+    @objc private func chooseAppearance(_ sender: NSMenuItem) {
+        guard let appearance = sender.representedObject as? Appearance else { return }
+        SettingsStore.appearance = appearance
+        applyAppearance()
+    }
+
+    /// Changes the panel, the guide and the menus together.
+    private func applyAppearance() {
+        NSApp.appearance = SettingsStore.appearance.system
     }
 
     @objc private func toggleLogin() {
