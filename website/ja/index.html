@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OptTab：今のアプリのウィンドウをすばやく切り替える macOS アプリ</title>
+<meta name="description" content="今のアプリのウィンドウを切り替える、macOS の小さなメニューバーアプリ。無料・フルオープンソース。">
+<link rel="canonical" href="https://mtskf.github.io/opt-tab/ja/">
+<link rel="alternate" hreflang="en" href="https://mtskf.github.io/opt-tab/">
+<link rel="alternate" hreflang="ja" href="https://mtskf.github.io/opt-tab/ja/">
+<link rel="icon" href="../icon.svg">
+<link rel="preload" href="../fonts/zen-kaku-gothic-new-bold.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../prefs.js"></script>
+<link rel="stylesheet" href="../style.css">
+<script src="../site.js" defer></script>
+</head>
+<body>
+<header class="header wrap">
+  <img src="../icon.svg" alt="" width="30" height="30">
+  <span class="name">OptTab</span>
+  <nav class="languages" aria-label="言語">
+    <a href="./" lang="ja" hreflang="ja" aria-current="page">日本語</a>
+    <a href="../" lang="en" hreflang="en">English</a>
+  </nav>
+  <a class="github" href="https://github.com/mtskf/opt-tab">GitHub</a>
+  <button class="theme" type="button" data-to-dark="ダーク表示に切り替える" data-to-light="ライト表示に切り替える" hidden>
+    <svg aria-hidden="true" class="moon"><use href="../icons.svg#moon"></use></svg>
+    <svg aria-hidden="true" class="sun"><use href="../icons.svg#sun"></use></svg>
+  </button>
+</header>
+
+<main>
+<section class="intro wrap">
+  <h1><span class="phrase">今のアプリの</span><span class="phrase">ウィンドウだけを、</span><br><span class="phrase">すばやく</span><span class="phrase">切り替える。</span></h1>
+  <div class="row">
+    <p class="muted">OptTab は macOS の小さなメニューバーアプリです。⌘Tab と同じ感覚で、開いているウィンドウをタイトルで選べます。</p>
+    <div class="buttons">
+      <a class="button" href="https://github.com/mtskf/opt-tab/releases/latest"><svg aria-hidden="true"><use href="../icons.svg#download"></use></svg>ダウンロード</a>
+      <a class="button quiet" href="https://github.com/mtskf/opt-tab">GitHub で見る</a>
+    </div>
+  </div>
+  <p class="facts muted">無料・フルオープンソース・macOS 14 以降</p>
+</section>
+
+<section class="demo open" aria-label="切り替えの動き">
+  <div class="stage">
+    <div class="windows">
+      <div class="window front">
+        <div class="bar"><i></i><i></i><i></i>予算 2026</div>
+        <div class="content chart"><div><i style="height: 38%"></i><i style="height: 55%"></i><i style="height: 47%"></i><i style="height: 70%"></i><i style="height: 62%"></i><i style="height: 88%"></i></div></div>
+      </div>
+      <div class="window">
+        <div class="bar"><i></i><i></i><i></i>予算 2025</div>
+        <div class="content sheet"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="window">
+        <div class="bar"><i></i><i></i><i></i>打ち合わせメモ</div>
+        <div class="content notes"><i style="width: 42%"></i><i style="width: 94%"></i><i style="width: 86%"></i><i style="width: 90%"></i><i style="width: 60%"></i><i style="width: 92%"></i><i style="width: 81%"></i><i style="width: 88%"></i><i style="width: 45%"></i></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="app"><i class="app-icon"><svg aria-hidden="true"><use href="../icons.svg#editor"></use></svg></i><span>エディタ</span><svg aria-hidden="true" class="gear"><use href="../icons.svg#gear"></use></svg></div>
+      <div class="rows">
+        <button class="row" type="button"><span>予算 2026</span></button>
+        <button class="row" type="button"><span>予算 2025</span></button>
+        <button class="row" type="button"><span>打ち合わせメモ</span></button>
+        <button class="row" type="button"><span>旅行の計画</span><svg aria-hidden="true"><use href="../icons.svg#full-screen"></use></svg></button>
+        <button class="row" type="button"><span>名称未設定ウィンドウ</span><svg aria-hidden="true"><use href="../icons.svg#minimised"></use></svg></button>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="keys">
+        <div class="slot"><button class="key pressed" type="button" data-key="option" aria-label="Option を離して切り替える"><b>⌥</b>option</button></div>
+        <div class="slot shift"><button class="key" type="button" data-key="shift" aria-label="Shift と Tab で前のウィンドウに戻る"><b>⇧</b>shift</button></div>
+        <div class="slot"><button class="key" type="button" data-key="tab" aria-label="Tab を押して次のウィンドウを選ぶ"><b>⇥</b>tab</button></div>
+      </div>
+      <div class="caption">
+        <span data-caption="idle">今のアプリのウィンドウ</span>
+        <span data-caption="hold">⌥ を押したまま</span>
+        <span data-caption="next" class="on">⇥ で次へ</span>
+        <span data-caption="back">⇧ と ⇥ で、ひとつ戻る</span>
+        <span data-caption="release">離すと、切り替わる</span>
+        <span data-caption="elsewhere">別の画面へ移ります</span>
+      </div>
+    </div>
+  </div>
+  <button class="play" type="button" data-play="再生" data-pause="一時停止" hidden></button>
+</section>
+
+<section class="pair wrap">
+  <h2><span class="phrase">⌘Tab でアプリ。</span><span class="phrase">⌥Tab でウィンドウ。</span></h2>
+  <p class="muted">macOS 標準の ⌘Tab でアプリを選び、⌥Tab でその中のウィンドウへ。組み合わせれば、アプリもウィンドウも自由自在に切り替えられます。</p>
+  <div class="grid">
+    <div>
+      <div class="step"><div class="keys"><span class="key wide"><b>⌘</b>command</span><span class="key"><b>⇥</b>tab</span></div><h3>アプリを選ぶ</h3></div>
+      <div class="tile">
+        <div class="apps">
+          <span><span style="--app: #f2a33a"><svg aria-hidden="true"><use href="../icons.svg#editor"></use></svg></span></span>
+          <span><span style="--app: #2f8fe8"><svg aria-hidden="true"><use href="../icons.svg#folder"></use></svg></span></span>
+          <span><span style="--app: #3f9d63"><svg aria-hidden="true"><use href="../icons.svg#globe"></use></svg></span></span>
+          <span><span style="--app: #6a6fd8"><svg aria-hidden="true"><use href="../icons.svg#mail"></use></svg></span></span>
+          <span><span style="--app: #d9574f"><svg aria-hidden="true"><use href="../icons.svg#calendar"></use></svg></span></span>
+          <small>エディタ</small>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="step"><div class="keys"><span class="key wide"><b>⌥</b>option</span><span class="key"><b>⇥</b>tab</span></div><h3>ウィンドウを選ぶ</h3></div>
+      <div class="tile">
+        <div class="panel">
+          <div class="app"><i class="app-icon"><svg aria-hidden="true"><use href="../icons.svg#editor"></use></svg></i><span>エディタ</span><svg aria-hidden="true" class="gear"><use href="../icons.svg#gear"></use></svg></div>
+          <div class="rows">
+            <div class="row"><span>予算 2026</span></div>
+            <div class="row"><span>予算 2025</span></div>
+            <div class="row"><span>打ち合わせメモ</span></div>
+            <div class="row"><span>旅行の計画</span><svg aria-hidden="true"><use href="../icons.svg#full-screen"></use></svg></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="features grid wrap">
+  <section>
+    <h2><span class="phrase">通信しない。</span><span class="phrase">記録しない。</span></h2>
+    <p class="muted">ネットワークのコードがありません。ウィンドウのタイトルは、保存も記録もしません。</p>
+    <div class="tile terminal">
+      <pre>$ grep -rnE 'URLSession|NWConnection|http' Sources
+$ <i></i></pre>
+      <strong><span class="phrase">通信するコード、</span><span class="phrase">0 件。</span></strong>
+    </div>
+  </section>
+  <section>
+    <h2>画面収録の許可は不要。</h2>
+    <p class="muted">サムネイルを使わず、タイトルだけで選ぶからです。macOS 27.3 以降は、操作を許可するアプリも選べます。</p>
+    <div class="tile">
+      <div class="permissions">
+        <div><svg aria-hidden="true"><use href="../icons.svg#screen"></use></svg><strong>画面収録</strong><span>不要</span><i></i></div>
+        <div><svg aria-hidden="true"><use href="../icons.svg#keyboard"></use></svg><strong>入力監視</strong><span>不要</span><i></i></div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>フルオープンソース。</h2>
+    <p class="muted">約 3,500 行の Swift で、外部ライブラリはありません。MIT ライセンスで、すべて GitHub で読めます。</p>
+    <dl class="tile numbers">
+      <div><dt>約 3,500 行</dt><dd class="muted">アプリ本体の Swift コード</dd></div>
+      <div><dt>0 個</dt><dd class="muted">外部ライブラリ</dd></div>
+      <div><dt>MIT</dt><dd class="muted">ライセンス。無料で、改造も自由</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h2>ダークモード。</h2>
+    <p class="muted">macOS の外観に合わせて、パネルも自動で切り替わります。</p>
+    <div class="tile split">
+      <div class="panel light">
+        <div class="app"><i class="app-icon"><svg aria-hidden="true"><use href="../icons.svg#editor"></use></svg></i><span>エディタ</span><svg aria-hidden="true" class="gear"><use href="../icons.svg#gear"></use></svg></div>
+        <div class="rows">
+          <div class="row"><span>予算 2026</span></div>
+          <div class="row"><span>予算 2025</span></div>
+          <div class="row"><span>打ち合わせメモ</span></div>
+          <div class="row"><span>旅行の計画</span><svg aria-hidden="true"><use href="../icons.svg#full-screen"></use></svg></div>
+        </div>
+      </div>
+      <div class="panel dark" aria-hidden="true">
+        <div class="app"><i class="app-icon"><svg aria-hidden="true"><use href="../icons.svg#editor"></use></svg></i><span>エディタ</span><svg aria-hidden="true" class="gear"><use href="../icons.svg#gear"></use></svg></div>
+        <div class="rows">
+          <div class="row"><span>予算 2026</span></div>
+          <div class="row"><span>予算 2025</span></div>
+          <div class="row"><span>打ち合わせメモ</span></div>
+          <div class="row"><span>旅行の計画</span><svg aria-hidden="true"><use href="../icons.svg#full-screen"></use></svg></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<section class="shortcuts wrap">
+  <h2>覚えるキーは、2 つだけ。</h2>
+  <div class="grid">
+    <div><h3>次のウィンドウへ</h3><div class="keys"><span class="key wide"><b>⌥</b>option</span><span class="key"><b>⇥</b>tab</span></div></div>
+    <div><h3>前のウィンドウへ</h3><div class="keys"><span class="key wide"><b>⌥</b>option</span><span class="key wide"><b>⇧</b>shift</span><span class="key"><b>⇥</b>tab</span></div></div>
+  </div>
+</section>
+
+<section class="get">
+  <div class="wrap">
+    <div>
+      <h2>入手する</h2>
+      <p>macOS 14 以降で動きます。「アプリケーション」フォルダに入れて開くと、使いかたと許可の設定を案内します。</p>
+      <a class="button white" href="https://github.com/mtskf/opt-tab/releases/latest"><svg aria-hidden="true"><use href="../icons.svg#download"></use></svg>ダウンロード</a>
+    </div>
+    <div class="source">
+      <h3>ソースからビルドする</h3>
+      <p>macOS 27.3 以降の SDK が必要です。</p>
+      <pre>git clone https://github.com/mtskf/opt-tab.git
+cd opt-tab
+scripts/build-app.sh</pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer wrap">
+  <span>OptTab は MIT ライセンスのオープンソースです。</span>
+  <a href="https://github.com/mtskf/opt-tab/blob/main/docs/how-it-works.md">詳しいしくみ</a>
+  <a href="https://github.com/mtskf/opt-tab#security">セキュリティ</a>
+</footer>
+</body>
+</html>
