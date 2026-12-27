@@ -1,0 +1,90 @@
+# Builds, signs, notarises and publishes OptTab.zip. docs/development.md lists the secrets it needs.
+# On a pull request it only tests and builds.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 1.0.0
+        required: true
+  pull_request:
+    paths: [.github/workflows/release.yml, scripts/build-app.sh]
+
+permissions:
+  contents: write
+
+concurrency: release-${{ github.ref }}
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+  GH_TOKEN: ${{ github.token }}
+  UNIVERSAL: 1
+  VERSION: ${{ inputs.version || '0.0.0' }}
+
+jobs:
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Use a version such as 1.0.0"; exit 1; }
+          if gh release view "v$VERSION" > /dev/null 2>&1; then echo "::error::v$VERSION exists"; exit 1; fi
+
+      - run: swift test
+
+      - name: Get the certificate
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CERTIFICATE_P12: ${{ secrets.CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          base64 -D <<< "$CERTIFICATE_P12" > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$CERTIFICATE_PASSWORD" -f pkcs12 \
+            -k "$keychain" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+          echo "CODESIGN_IDENTITY=Developer ID Application" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          scripts/build-app.sh
+          swift run LiveTest --strings build/OptTab.app
+          lipo build/OptTab.app/Contents/MacOS/OptTab -verify_arch arm64 x86_64
+
+      - name: Notarise
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/key.p8"
+          account=(--key "$RUNNER_TEMP/key.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID")
+          ditto -c -k --keepParent build/OptTab.app build/upload.zip
+          xcrun notarytool submit build/upload.zip "${account[@]}" --wait --timeout 40m \
+            --output-format json | tee build/notary.json
+          # The log names the problem if Apple refuses the app.
+          xcrun notarytool log "$(plutil -extract id raw build/notary.json)" "${account[@]}"
+          [ "$(plutil -extract status raw build/notary.json)" = Accepted ]
+          # The ticket lets the app open without a network connection.
+          xcrun stapler staple build/OptTab.app
+          spctl --assess --type execute --verbose build/OptTab.app
+
+      - name: Pack
+        run: ditto -c -k --keepParent build/OptTab.app build/OptTab.zip
+
+      - name: Publish
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          gh release create "v$VERSION" build/OptTab.zip --target "$GITHUB_SHA" \
+            --title "OptTab $VERSION" --generate-notes
