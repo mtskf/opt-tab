@@ -187,3 +187,15 @@ Repeat 1 to 5 for Chrome, Finder and VS Code:
     has only its title. With VoiceOver, the place is read after the title. Tap ⌥⇥ quickly, and separately
     release ⌥ as soon as the panel shows: the switch is as quick as in another app. Hide the path bar: Finder
     hides it only in the front window, and only the row of that window has just its title.
+
+## Website
+
+The website is the `website` folder: plain HTML, CSS and JavaScript with no build step. To see it:
+
+    python3 -m http.server -d website     # then open http://localhost:8000
+
+- `index.html` is the English page and `ja/index.html` the Japanese one. Change both together.
+- After a change to the Japanese text, run `scripts/website-fonts.sh`. The font holds only the kanji that
+  the page uses, and any other one appears in the system font.
+- A push to `main` that changes the folder puts it on GitHub Pages, through
+  [website.yml](../.github/workflows/website.yml).

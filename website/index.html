@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OptTab: fast window switching for macOS</title>
+<meta name="description" content="A small macOS menu bar app that switches between the windows of the app you’re in. Free and fully open source.">
+<link rel="canonical" href="https://mtskf.github.io/opt-tab/">
+<link rel="alternate" hreflang="en" href="https://mtskf.github.io/opt-tab/">
+<link rel="alternate" hreflang="ja" href="https://mtskf.github.io/opt-tab/ja/">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script src="prefs.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<header class="header wrap">
+  <img src="icon.svg" alt="" width="30" height="30">
+  <span class="name">OptTab</span>
+  <nav class="languages" aria-label="Language">
+    <a href="ja/" lang="ja" hreflang="ja">日本語</a>
+    <a href="./" lang="en" hreflang="en" aria-current="page">English</a>
+  </nav>
+  <a class="github" href="https://github.com/mtskf/opt-tab">GitHub</a>
+  <button class="theme" type="button" data-to-dark="Switch to dark mode" data-to-light="Switch to light mode" hidden>
+    <svg aria-hidden="true" class="moon"><use href="icons.svg#moon"></use></svg>
+    <svg aria-hidden="true" class="sun"><use href="icons.svg#sun"></use></svg>
+  </button>
+</header>
+
+<main>
+<section class="intro wrap">
+  <h1>Fast window switching<br>for the app you’re in.</h1>
+  <div class="row">
+    <p class="muted">OptTab is a small macOS menu bar app. It feels like ⌘Tab, but you pick from the titles of the windows you have open.</p>
+    <div class="buttons">
+      <a class="button" href="https://github.com/mtskf/opt-tab/releases/latest"><svg aria-hidden="true"><use href="icons.svg#download"></use></svg>Download</a>
+      <a class="button quiet" href="https://github.com/mtskf/opt-tab">View on GitHub</a>
+    </div>
+  </div>
+  <p class="facts muted">Free · Fully open source · macOS 14 or later</p>
+</section>
+
+<section class="demo open" aria-label="How switching works">
+  <div class="stage">
+    <div class="windows">
+      <div class="window front">
+        <div class="bar"><i></i><i></i><i></i>Budget 2026</div>
+        <div class="content chart"><div><i style="height: 38%"></i><i style="height: 55%"></i><i style="height: 47%"></i><i style="height: 70%"></i><i style="height: 62%"></i><i style="height: 88%"></i></div></div>
+      </div>
+      <div class="window">
+        <div class="bar"><i></i><i></i><i></i>Budget 2025</div>
+        <div class="content sheet"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="window">
+        <div class="bar"><i></i><i></i><i></i>Meeting notes</div>
+        <div class="content notes"><i style="width: 42%"></i><i style="width: 94%"></i><i style="width: 86%"></i><i style="width: 90%"></i><i style="width: 60%"></i><i style="width: 92%"></i><i style="width: 81%"></i><i style="width: 88%"></i><i style="width: 45%"></i></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="app"><i class="app-icon"><svg aria-hidden="true"><use href="icons.svg#editor"></use></svg></i><span>Editor</span><svg aria-hidden="true" class="gear"><use href="icons.svg#gear"></use></svg></div>
+      <div class="rows">
+        <button class="row" type="button"><span>Budget 2026</span></button>
+        <button class="row" type="button"><span>Budget 2025</span></button>
+        <button class="row" type="button"><span>Meeting notes</span></button>
+        <button class="row" type="button"><span>Travel plans</span><svg aria-hidden="true"><use href="icons.svg#full-screen"></use></svg></button>
+        <button class="row" type="button"><span>Untitled window</span><svg aria-hidden="true"><use href="icons.svg#minimised"></use></svg></button>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="keys">
+        <div class="slot"><button class="key pressed" type="button" data-key="option" aria-label="Release Option to switch"><b>⌥</b>option</button></div>
+        <div class="slot shift"><button class="key" type="button" data-key="shift" aria-label="Press Shift and Tab for the previous window"><b>⇧</b>shift</button></div>
+        <div class="slot"><button class="key" type="button" data-key="tab" aria-label="Press Tab for the next window"><b>⇥</b>tab</button></div>
+      </div>
+      <div class="caption">
+        <span data-caption="idle">Windows of this app</span>
+        <span data-caption="hold">Hold ⌥</span>
+        <span data-caption="next" class="on">⇥ for the next one</span>
+        <span data-caption="back">⇧ and ⇥ to step back</span>
+        <span data-caption="release">Let go to switch</span>
+        <span data-caption="elsewhere">Moves to another screen</span>
+      </div>
+    </div>
+  </div>
+  <button class="play" type="button" data-play="Play" data-pause="Pause" hidden></button>
+</section>
+
+<section class="pair wrap">
+  <h2><span class="phrase">⌘Tab for apps.&nbsp;</span><span class="phrase">⌥Tab for windows.</span></h2>
+  <p class="muted">Pick an app with the ⌘Tab built into macOS, then pick one of its windows with ⌥Tab. Together, they take you to any app and any window.</p>
+  <div class="grid">
+    <div>
+      <div class="step"><div class="keys"><span class="key wide"><b>⌘</b>command</span><span class="key"><b>⇥</b>tab</span></div><h3>Pick an app</h3></div>
+      <div class="tile">
+        <div class="apps">
+          <span><span style="--app: #f2a33a"><svg aria-hidden="true"><use href="icons.svg#editor"></use></svg></span></span>
+          <span><span style="--app: #2f8fe8"><svg aria-hidden="true"><use href="icons.svg#folder"></use></svg></span></span>
+          <span><span style="--app: #3f9d63"><svg aria-hidden="true"><use href="icons.svg#globe"></use></svg></span></span>
+          <span><span style="--app: #6a6fd8"><svg aria-hidden="true"><use href="icons.svg#mail"></use></svg></span></span>
+          <span><span style="--app: #d9574f"><svg aria-hidden="true"><use href="icons.svg#calendar"></use></svg></span></span>
+          <small>Editor</small>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="step"><div class="keys"><span class="key wide"><b>⌥</b>option</span><span class="key"><b>⇥</b>tab</span></div><h3>Pick a window</h3></div>
+      <div class="tile">
+        <div class="panel">
+          <div class="app"><i class="app-icon"><svg aria-hidden="true"><use href="icons.svg#editor"></use></svg></i><span>Editor</span><svg aria-hidden="true" class="gear"><use href="icons.svg#gear"></use></svg></div>
+          <div class="rows">
+            <div class="row"><span>Budget 2026</span></div>
+            <div class="row"><span>Budget 2025</span></div>
+            <div class="row"><span>Meeting notes</span></div>
+            <div class="row"><span>Travel plans</span><svg aria-hidden="true"><use href="icons.svg#full-screen"></use></svg></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="features grid wrap">
+  <section>
+    <h2><span class="phrase">No network.&nbsp;</span><span class="phrase">No tracking.</span></h2>
+    <p class="muted">There is no network code. Window titles are never saved or logged.</p>
+    <div class="tile terminal">
+      <pre>$ grep -rnE 'URLSession|NWConnection|http' Sources
+$ <i></i></pre>
+      <strong>Network code found: none.</strong>
+    </div>
+  </section>
+  <section>
+    <h2>No screen recording.</h2>
+    <p class="muted">OptTab shows titles, not thumbnails, so it needs no Screen Recording permission. On macOS 27.3 and later, you can also choose which apps it may control.</p>
+    <div class="tile">
+      <div class="permissions">
+        <div><svg aria-hidden="true"><use href="icons.svg#screen"></use></svg><strong>Screen Recording</strong><span>Not needed</span><i></i></div>
+        <div><svg aria-hidden="true"><use href="icons.svg#keyboard"></use></svg><strong>Input Monitoring</strong><span>Not needed</span><i></i></div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>Fully open source.</h2>
+    <p class="muted">About 3,500 lines of Swift and no third-party libraries. It is MIT licensed, and you can read all of it on GitHub.</p>
+    <dl class="tile numbers">
+      <div><dt>~3,500</dt><dd class="muted">lines of Swift in the app</dd></div>
+      <div><dt>0</dt><dd class="muted">third-party libraries</dd></div>
+      <div><dt>MIT</dt><dd class="muted">licence. Free to change</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h2>Dark mode.</h2>
+    <p class="muted">The panel follows the light or dark appearance of macOS automatically.</p>
+    <div class="tile split">
+      <div class="panel light">
+        <div class="app"><i class="app-icon"><svg aria-hidden="true"><use href="icons.svg#editor"></use></svg></i><span>Editor</span><svg aria-hidden="true" class="gear"><use href="icons.svg#gear"></use></svg></div>
+        <div class="rows">
+          <div class="row"><span>Budget 2026</span></div>
+          <div class="row"><span>Budget 2025</span></div>
+          <div class="row"><span>Meeting notes</span></div>
+          <div class="row"><span>Travel plans</span><svg aria-hidden="true"><use href="icons.svg#full-screen"></use></svg></div>
+        </div>
+      </div>
+      <div class="panel dark" aria-hidden="true">
+        <div class="app"><i class="app-icon"><svg aria-hidden="true"><use href="icons.svg#editor"></use></svg></i><span>Editor</span><svg aria-hidden="true" class="gear"><use href="icons.svg#gear"></use></svg></div>
+        <div class="rows">
+          <div class="row"><span>Budget 2026</span></div>
+          <div class="row"><span>Budget 2025</span></div>
+          <div class="row"><span>Meeting notes</span></div>
+          <div class="row"><span>Travel plans</span><svg aria-hidden="true"><use href="icons.svg#full-screen"></use></svg></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<section class="shortcuts wrap">
+  <h2>Just two shortcuts to learn.</h2>
+  <div class="grid">
+    <div><h3>Next window</h3><div class="keys"><span class="key wide"><b>⌥</b>option</span><span class="key"><b>⇥</b>tab</span></div></div>
+    <div><h3>Previous window</h3><div class="keys"><span class="key wide"><b>⌥</b>option</span><span class="key wide"><b>⇧</b>shift</span><span class="key"><b>⇥</b>tab</span></div></div>
+  </div>
+</section>
+
+<section class="get">
+  <div class="wrap">
+    <div>
+      <h2>Get OptTab</h2>
+      <p>Runs on macOS 14 or later. Move it to your Applications folder and open it. A short guide shows how to use it and how to grant the permission it needs.</p>
+      <a class="button white" href="https://github.com/mtskf/opt-tab/releases/latest"><svg aria-hidden="true"><use href="icons.svg#download"></use></svg>Download</a>
+    </div>
+    <div class="source">
+      <h3>Build from source</h3>
+      <p>You need the macOS 27.3 SDK or later.</p>
+      <pre>git clone https://github.com/mtskf/opt-tab.git
+cd opt-tab
+scripts/build-app.sh</pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer wrap">
+  <span>OptTab is open source under the MIT licence.</span>
+  <a href="https://github.com/mtskf/opt-tab/blob/main/docs/how-it-works.md">How it works</a>
+  <a href="https://github.com/mtskf/opt-tab#security">Security</a>
+</footer>
+</body>
+</html>
