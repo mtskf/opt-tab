@@ -1,13 +1,18 @@
 #!/bin/bash
-# Builds build/OptTab.app. Set CODESIGN_IDENTITY to sign with a certificate; default is ad hoc.
+# Builds build/OptTab.app. These variables change the build:
+#   CODESIGN_IDENTITY  sign with this certificate; the default is ad hoc
+#   VERSION            the app's version; the default is 0.1.0
+#   UNIVERSAL=1        build for Apple silicon and Intel; needs Xcode
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 app="build/OptTab.app"
-swift build -c release --product OptTab
+options=(-c release)
+if [ "${UNIVERSAL:-}" = 1 ]; then options+=(--arch arm64 --arch x86_64); fi
+swift build "${options[@]}" --product OptTab
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$(swift build -c release --show-bin-path)/OptTab" "$app/Contents/MacOS/OptTab"
+cp "$(swift build "${options[@]}" --show-bin-path)/OptTab" "$app/Contents/MacOS/OptTab"
 cp -R Resources/*.lproj "$app/Contents/Resources/"
 # The licence of the Incognito icon must come with every copy of the app.
 cp THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/"
@@ -34,6 +39,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+
+plutil -replace CFBundleShortVersionString -string "${VERSION:-0.1.0}" "$app/Contents/Info.plist"
 
 # Hardened runtime, no entitlements.
 codesign --force --options runtime --sign "${CODESIGN_IDENTITY:--}" "$app"

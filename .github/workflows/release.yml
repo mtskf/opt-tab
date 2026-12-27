@@ -1,0 +1,49 @@
+# Tests and builds the app, then publishes it as OptTab.zip. On a pull request it only tests and builds.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 1.0.0
+        required: true
+  pull_request:
+    paths: [.github/workflows/release.yml, scripts/build-app.sh]
+
+permissions:
+  contents: write
+
+concurrency: release-${{ github.ref }}
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+  GH_TOKEN: ${{ github.token }}
+  UNIVERSAL: 1
+  VERSION: ${{ inputs.version || '0.0.0' }}
+
+jobs:
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Use a version such as 1.0.0"; exit 1; }
+          if gh release view "v$VERSION" > /dev/null 2>&1; then echo "::error::v$VERSION exists"; exit 1; fi
+
+      - run: swift test
+
+      - name: Build
+        run: |
+          scripts/build-app.sh
+          swift run LiveTest --strings build/OptTab.app
+          [ "$(lipo -archs build/OptTab.app/Contents/MacOS/OptTab)" = "x86_64 arm64" ]
+          ditto -c -k --keepParent build/OptTab.app build/OptTab.zip
+
+      - name: Publish
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          gh release create "v$VERSION" build/OptTab.zip --target "$GITHUB_SHA" \
+            --title "OptTab $VERSION" --generate-notes

@@ -55,6 +55,16 @@ tested). With Always Allow, any program you run could use `codesign` to sign lik
 An ad hoc signature does not have this weakness, because no key can make another program match it. The price
 is that you usually have to grant the permission again after a change.
 
+## Releasing
+
+The [Release](https://github.com/mtskf/opt-tab/actions/workflows/release.yml) workflow tests and builds the
+app for Apple silicon and Intel, and publishes it as `OptTab.zip`, which the website links to. Choose Run
+workflow there and enter a version such as `1.0.0`. The tag is made only when everything has worked. A pull
+request that changes the workflow or `scripts/build-app.sh` runs it too, without publishing.
+
+The app has an ad hoc signature and is not notarised, because that needs a paid Apple Developer membership.
+So macOS stops it the first time, and usually asks for the permission again after an update.
+
 ## Logs
 
     log stream --level info --predicate 'subsystem == "local.opttab"'

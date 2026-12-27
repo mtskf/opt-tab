@@ -23,17 +23,28 @@ OptTab, see [Development](docs/development.md).
 
 ## Install
 
-OptTab runs on macOS 14 or later. You build it yourself, with the Xcode Command Line Tools and the macOS
-27.3 SDK or later; an older SDK fails to compile. Xcode is not required.
+OptTab runs on macOS 14 or later. Read [Security](#security) first. Then download
+[OptTab.zip](https://github.com/mtskf/opt-tab/releases/latest/download/OptTab.zip), open it, and move
+`OptTab.app` to `/Applications`. OptTab is not notarised by Apple, so macOS stops it the first time:
+
+1. Open OptTab, and choose Done in the warning.
+2. In System Settings > Privacy & Security, scroll down, choose Open Anyway, and then Open.
+
+A short guide shows how to use OptTab and how to give it the permission it needs. OptTab does nothing
+without that permission. It needs no Screen Recording or Input Monitoring permission. After an update,
+expect to grant the permission again: remove the old entry from the list first.
+
+### Build it yourself
+
+You need the Xcode Command Line Tools and the macOS 27.3 SDK or later; an older SDK fails to compile.
+Xcode is not required.
 
     git clone https://github.com/mtskf/opt-tab.git
     cd opt-tab
     scripts/build-app.sh          # creates build/OptTab.app
 
-Read [Security](#security) first; its checks run on the app in `build`. Then move `build/OptTab.app` to
-`/Applications` and open it. A short guide shows how to use OptTab and how to give it the permission it
-needs. OptTab does nothing without that permission. It needs no Screen Recording or Input Monitoring
-permission.
+The checks in [Security](#security) run on the app in `build`. Then move `build/OptTab.app` to
+`/Applications` and open it.
 
 After a rebuild, expect to grant the permission again: remove the old entry from the list first. Signing
 every build with [your own certificate](docs/development.md#signing-with-a-certificate) avoids this.
