@@ -115,7 +115,7 @@ struct SwitcherPanelTests {
         #expect(edges(of: arrows) == edges(of: dock))
         let drawn = try [arrows, dock].map { try #require(drawnEdges(of: $0)) }
         #expect(abs(drawn[0].right - drawn[0].left - 14) <= 0.5)
-        #expect(abs(drawn[0].left + drawn[0].right - drawn[1].left - drawn[1].right) / 2 <= 0.75)
+        #expect(abs(drawn[0].left + drawn[0].right - drawn[1].left - drawn[1].right) / 2 <= centreTolerance)
     }
 
     /// One icon fits, and the dot matters more. VoiceOver can say both.
@@ -194,9 +194,13 @@ struct SwitcherPanelTests {
         let drawn = try icons.map { try #require(drawnEdges(of: $0)) }
         for (edges, width) in zip(drawn, [16, 12, 16] as [CGFloat]) {
             #expect(abs(edges.right - edges.left - width) <= 0.5)
-            #expect(abs(edges.left + edges.right - drawn[0].left - drawn[0].right) / 2 <= 0.75)
+            #expect(abs(edges.left + edges.right - drawn[0].left - drawn[0].right) / 2 <= centreTolerance)
         }
     }
+
+    /// AppKit can move each of two images by half a pixel of the display, which is a larger part of a point
+    /// on a display that is not Retina, such as that of a build server.
+    private var centreTolerance: CGFloat { 0.25 + 1 / panel.backingScaleFactor }
 
     /// The left and right edge of what `view` draws, in the panel.
     private func drawnEdges(of view: NSView) -> (left: CGFloat, right: CGFloat)? {

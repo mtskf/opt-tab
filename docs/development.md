@@ -56,25 +56,13 @@ is that you usually have to grant the permission again after a change.
 
 ## Releasing
 
-The [Release](../.github/workflows/release.yml) workflow tests, builds, signs and notarises the app for
-Apple silicon and Intel, and publishes it as `OptTab.zip`. To release, choose Run workflow on its page under
-[Actions](https://github.com/mtskf/opt-tab/actions/workflows/release.yml) and enter a version such as
-`1.0.0`. The tag is made only when everything has worked. A pull request that changes the workflow or
-`scripts/build-app.sh` runs it too, but without signing and publishing.
+The [Release](https://github.com/mtskf/opt-tab/actions/workflows/release.yml) workflow tests and builds the
+app for Apple silicon and Intel, and publishes it as `OptTab.zip`, which the website links to. Choose Run
+workflow there and enter a version such as `1.0.0`. The tag is made only when everything has worked. A pull
+request that changes the workflow or `scripts/build-app.sh` runs it too, without publishing.
 
-It needs a [Developer ID Application](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)
-certificate and an App Store Connect API key (Users and Access > Integrations, a team key with the Developer
-role), in these [repository secrets](https://github.com/mtskf/opt-tab/settings/secrets/actions):
-
-| Secret | Value |
-| --- | --- |
-| `CERTIFICATE_P12` | The certificate and its private key, exported from Keychain Access: `base64 -i cert.p12 \| pbcopy` |
-| `CERTIFICATE_PASSWORD` | The password chosen for that export |
-| `NOTARY_KEY` | The text of the `.p8` file of the API key |
-| `NOTARY_KEY_ID` | The Key ID of the API key |
-| `NOTARY_ISSUER_ID` | The Issuer ID above the list of API keys |
-
-Anyone who opens the app's signature can see the name on the certificate.
+The app has an ad hoc signature and is not notarised, because that needs a paid Apple Developer membership.
+So macOS stops it the first time, and usually asks for the permission again after an update.
 
 ## Logs
 

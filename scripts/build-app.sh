@@ -42,10 +42,7 @@ PLIST
 
 plutil -replace CFBundleShortVersionString -string "${VERSION:-0.1.0}" "$app/Contents/Info.plist"
 
-# Hardened runtime, no entitlements. Apple notarises only signatures with a timestamp from its server.
-identity="${CODESIGN_IDENTITY:--}"
-timestamp=--timestamp=none
-if [[ "$identity" == "Developer ID"* ]]; then timestamp=--timestamp; fi
-codesign --force --options runtime "$timestamp" --sign "$identity" "$app"
+# Hardened runtime, no entitlements.
+codesign --force --options runtime --sign "${CODESIGN_IDENTITY:--}" "$app"
 codesign --verify --strict --verbose=2 "$app"
 echo "Built $PWD/$app"
