@@ -30,8 +30,9 @@ This package does not set those paths.
 ## Signing with a certificate
 
 The default signature is ad hoc. macOS then usually ties the permission to that exact build, so
-expect to grant it again after each rebuild: remove the old entry from the list first. A
-self-signed certificate should avoid this (not tested here):
+expect to grant it again after each rebuild: remove the old entry from the list first. Signing every
+build with the same self-signed certificate avoids this: on macOS 27.3.1, the permission stayed after a
+build with changed code replaced the app. To set it up:
 
 1. In Keychain Access, choose Certificate Assistant > Create a Certificate.
 2. Enter a name, for example `OptTab Local`; Identity Type: Self-Signed Root; Certificate Type:
