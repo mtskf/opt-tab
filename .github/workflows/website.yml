@@ -1,8 +1,10 @@
 # Puts the website folder on GitHub Pages. Needs Settings > Pages > Source: GitHub Actions.
 name: Website
 
-# The website is offline for now, so a push does not publish it. Only Run workflow does.
 on:
+  push:
+    branches: [main]
+    paths: [website/**, .github/workflows/website.yml]
   workflow_dispatch:
 
 permissions:

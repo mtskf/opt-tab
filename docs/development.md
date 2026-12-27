@@ -201,5 +201,5 @@ The website is the `website` folder: plain HTML, CSS and JavaScript with no buil
 - `index.html` is the English page and `ja/index.html` the Japanese one. Change both together.
 - After a change to the Japanese text, run `scripts/website-fonts.sh`. The font holds only the kanji that
   the page uses, and any other one appears in the system font.
-- The website is offline for now. Run workflow on the page of the
-  [Website](https://github.com/mtskf/opt-tab/actions/workflows/website.yml) workflow puts it on GitHub Pages.
+- A push to `main` that changes the folder puts it on GitHub Pages, through
+  [website.yml](../.github/workflows/website.yml).
