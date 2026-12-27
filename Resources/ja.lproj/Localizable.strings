@@ -47,6 +47,10 @@
 "Hotkeys could not be registered" = "ショートカットを登録できませんでした";
 "Include Minimised Windows" = "最小化したウィンドウを含める";
 "Show Icon in Menu Bar" = "メニューバーにアイコンを表示";
+"Appearance" = "外観モード";
+"Auto" = "自動";
+"Light" = "ライト";
+"Dark" = "ダーク";
 "Launch at Login" = "ログイン時に起動";
 "Accessibility: Allowed" = "アクセシビリティ: 許可済み";
 "Accessibility: Not Allowed…" = "アクセシビリティ: 未許可…";

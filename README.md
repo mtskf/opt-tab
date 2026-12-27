@@ -2,9 +2,9 @@
 
 A small macOS menu bar app that switches between the windows of the current app, including full screen
 windows, windows on other Spaces and windows minimised to the Dock. The keys work like Cmd+Tab, but the
-panel is a list of window titles under the app's name. It follows the system light or dark mode. The text
-is in English, Japanese or Simplified Chinese, following the system language, with English for any other
-language, including Traditional Chinese.
+panel is a list of window titles under the app's name. It follows the system light or dark mode, or stays
+in the one you choose. The text is in English, Japanese or Simplified Chinese, following the system
+language, with English for any other language, including Traditional Chinese.
 
 <img src="docs/images/panel.png" width="560" alt="The OptTab panel: an app's name above a list of its window titles. The current window is bold with a blue dot, the selected one is highlighted, and icons mark full screen and minimised windows.">
 
@@ -61,6 +61,7 @@ Click the menu bar icon, or the gear at the top right of the panel while you hol
 - Include Minimised Windows: whether the panel lists them.
 - Show Icon in Menu Bar: turn it off to hide the icon. OptTab keeps running. To bring the icon back,
   open OptTab again from Finder or Spotlight while it is running.
+- Appearance: Auto follows the system. Light and Dark keep OptTab's panel, guide and menus in that mode.
 - Launch at Login.
 - OptTab Guide… (and the state of the permission before macOS 27.3), and Quit OptTab.
 
@@ -109,8 +110,8 @@ If the keys still do nothing, [these checks](docs/development.md#if-the-keys-do-
   the next time it reads that app's windows to the end, and those of apps that have quit the next time it
   can read any app's windows. If an app stops answering during a read, older references stay until a later
   one succeeds. Quitting OptTab clears them all.
-- The app stores two settings: whether to include minimised windows, and whether to show the menu bar
-  icon. macOS also remembers for the app whether that icon is visible.
+- The app stores three settings: whether to include minimised windows, whether to show the menu bar
+  icon, and the appearance. macOS also remembers for the app whether that icon is visible.
 - Hotkeys are registered with the system, which reports only those combinations. Esc and the four arrow
   keys are registered only during a switch, and the Option key state is read only during a switch. When
   the panel says that there are no open windows, that lasts until it closes. There is no event tap and
