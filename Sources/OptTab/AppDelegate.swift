@@ -17,8 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The last active app other than this one.
     private var lastApp: NSRunningApplication?
 
+    /// Before anything is shown.
+    func applicationWillFinishLaunching(_ notification: Notification) { applyAppearance() }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        applyAppearance() // Before anything is shown.
         WindowCycler.setMessagingTimeout()
         controller = SwitchController(
             targetApp: { [weak self] in self?.targetApp },
@@ -172,8 +174,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         applyAppearance()
     }
 
-    /// Changes the panel, the guide and the menus together. Not private, for the tests.
-    func applyAppearance() {
+    /// Changes the panel, the guide and the menus together.
+    private func applyAppearance() {
         NSApp.appearance = SettingsStore.appearance.system
     }
 

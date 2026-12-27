@@ -48,7 +48,7 @@ enum SettingsStore {
         set { defaults.set(newValue.rawValue, forKey: appearanceKey) }
     }
 
-    /// The settings with a check mark are on until they are turned off.
+    /// Including minimised windows and showing the icon are on until they are turned off.
     private static func isOn(_ key: String) -> Bool {
         defaults.object(forKey: key) as? Bool ?? true
     }

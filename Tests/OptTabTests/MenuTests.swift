@@ -1,4 +1,5 @@
 import AppKit
+import OptTabCore
 import Testing
 @testable import OptTab
 
@@ -73,6 +74,26 @@ final class MenuTests {
         return (items.map(\.title), items.filter { $0.state == .on }.map(\.title))
     }
 
+    /// The first step of a launch, which AppKit runs before the app shows anything.
+    private func start(_ app: AppDelegate) {
+        let delegate: any NSApplicationDelegate = app
+        delegate.applicationWillFinishLaunching?(
+            Notification(name: NSApplication.willFinishLaunchingNotification))
+    }
+
+    /// A missing translation silently falls back to English.
+    @Test(arguments: [
+        ("ja", "外観モード", ["自動", "ライト", "ダーク"]), ("zh-Hans", "外观", ["自动", "浅色", "深色"]),
+    ])
+    func theAppearancesAreTranslated(language: String, title: String, choices: [String]) throws {
+        let original = L10n.bundle
+        defer { L10n.bundle = original }
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Resources/\(language).lproj").standardizedFileURL
+        L10n.bundle = try #require(Bundle(path: resources.path))
+        #expect(try item(title).submenu?.items.map(\.title) == choices)
+    }
+
     @Test func theAppearanceIsUnderTheIconSettingAndAutoAtFirst() throws {
         let titles = menu().items.map(\.title)
         let icon = try #require(titles.firstIndex(of: "Show Icon in Menu Bar"))
@@ -101,7 +122,7 @@ final class MenuTests {
 
         // Another start of the app.
         application.appearance = nil
-        AppDelegate().applyAppearance()
+        start(AppDelegate())
         #expect(application.appearance?.name == name)
     }
 
@@ -111,7 +132,7 @@ final class MenuTests {
         defer { application.appearance = nil }
         SettingsStore.defaults.set(value, forKey: "appearance")
         application.appearance = NSAppearance(named: .darkAqua)
-        app.applyAppearance()
+        start(app)
         #expect(application.appearance == nil)
         #expect(try appearances().checked == ["Auto"])
     }
