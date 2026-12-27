@@ -3,7 +3,8 @@
 A small macOS menu bar app that switches between the windows of the current app, including full screen
 windows, windows on other Spaces and windows minimised to the Dock. The keys work like Cmd+Tab, but the
 panel is a list of window titles under the app's name. It follows the system light or dark mode. The text
-is in English or Japanese, following the system language, with English for any other language.
+is in English, Japanese or Simplified Chinese, following the system language, with English for any other
+language, including Traditional Chinese.
 
 <img src="docs/images/panel.png" width="560" alt="The OptTab panel: an app's name above a list of its window titles. The current window is bold with a blue dot, the selected one is highlighted, and icons mark full screen and minimised windows.">
 

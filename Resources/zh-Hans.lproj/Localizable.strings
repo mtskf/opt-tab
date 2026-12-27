@@ -1,0 +1,55 @@
+/* System Settings names match the Simplified Chinese names in macOS. "Accessibility" and "Privacy & Security"
+   are shown only before macOS 27.3, so they have the names of macOS 14 to 26, which macOS 27 changed. */
+"Untitled window" = "未命名窗口";
+"No open windows" = "没有打开的窗口";
+"%1$@, in %2$@" = "%1$@，位于%2$@";
+"%@, minimised" = "%@，已最小化";
+"%@, current window" = "%@，当前窗口";
+"%@, full screen" = "%@，全屏幕";
+"Settings" = "设置";
+
+"Welcome to OptTab" = "欢迎使用OptTab";
+"Option key and Tab key" = "Option键和Tab键";
+"Hold Option and press Tab" = "按住Option键，再按Tab键";
+"Like ⌘Tab, but for windows in the current app." = "类似⌘Tab，但切换的是当前App的窗口。";
+"Choose by title" = "按标题选取";
+"With Option held, each Tab press moves the selection.\nRelease Option to switch." = "按住Option键，每按一次Tab键就会选中下一个窗口。\n松开Option键即可切换到所选窗口。";
+"Documents" = "文稿";
+"Downloads" = "下载";
+"Pictures" = "图片";
+"Allow OptTab to switch windows" = "允许OptTab切换窗口";
+"OptTab needs permission to list and switch windows." = "OptTab需要获得许可才能列出和切换窗口。";
+"OptTab needs permission to list and switch windows.\nOn but not working? Remove and re-add OptTab in the list." = "OptTab需要获得许可才能列出和切换窗口。\n已打开但不起作用？请在列表中移除OptTab，然后重新添加。";
+"System & App Protection Override" = "系统与App保护覆盖";
+"Privacy & Security" = "隐私与安全性";
+"Press %@" = "点按%@";
+"Recently Requested" = "最近请求";
+"Override System Protections" = "覆盖系统保护";
+"all apps" = "所有App";
+"Review each action and click OK, then allow." = "逐项检查操作，点按“好”，然后允许访问。";
+"OK" = "好";
+"Choose %@" = "选取%@";
+"Accessibility" = "辅助功能";
+"Turn on %@" = "打开%@";
+"Waiting for permission" = "正在等待许可";
+"OptTab is ready" = "OptTab已准备就绪";
+"%@ is not allowed yet" = "尚未允许OptTab控制“%@”";
+"To switch its windows, add %@ to OptTab's list in System Settings." = "若要切换该App的窗口，请在“系统设置”中将“%@”添加到OptTab的列表。";
+"%@ cannot be allowed on its own. To switch its windows, choose “Override System Protections” for OptTab in System Settings." = "无法仅允许OptTab控制“%@”。若要切换该App的窗口，请在“系统设置”中为OptTab选取“覆盖系统保护”。";
+"%@ refused access" = "“%@”拒绝了OptTab的访问请求";
+"macOS reports that OptTab is allowed, but %@ refused its request. Press Option + Tab in that app to try again. If it still fails, remove OptTab from the list in System Settings and add it again." = "macOS显示OptTab已获得许可，但“%@”拒绝了OptTab的请求。请在该App中按住Option键，再按Tab键重试。如果仍然失败，请在“系统设置”的列表中移除OptTab，然后重新添加。";
+"Access was refused" = "访问被拒绝";
+"Next" = "下一步";
+"Back" = "返回";
+"Open System Settings" = "打开系统设置";
+"Close" = "关闭";
+"Page %1$d of %2$d" = "第%1$d页，共%2$d页";
+
+"Hotkeys could not be registered" = "无法注册快捷键";
+"Include Minimised Windows" = "包括最小化的窗口";
+"Show Icon in Menu Bar" = "在菜单栏中显示图标";
+"Launch at Login" = "登录时打开";
+"Accessibility: Allowed" = "辅助功能：已允许";
+"Accessibility: Not Allowed…" = "辅助功能：未允许…";
+"OptTab Guide…" = "OptTab指南…";
+"Quit OptTab" = "退出OptTab";

@@ -26,6 +26,7 @@
 "Override System Protections" = "システム保護を上書き";
 "all apps" = "すべてのアプリ";
 "Review each action and click OK, then allow." = "各項目を確認して OK を押し、最後に許可";
+"OK" = "OK";
 "Choose %@" = "%@ を選ぶ";
 "Accessibility" = "アクセシビリティ";
 "Turn on %@" = "%@ をオンにする";
