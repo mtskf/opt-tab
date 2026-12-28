@@ -11,11 +11,6 @@ switch CommandLine.arguments.dropFirst().first {
 case "--fixture": MainActor.assumeIsolated { runFixture() }
 case "--full-screen-fixture": MainActor.assumeIsolated { runFullScreenFixture() }
 case "--full-screen": MainActor.assumeIsolated { runFullScreenTest() }
-case "--plain-fixture": MainActor.assumeIsolated { runPlainFixture(name: CommandLine.arguments[2], count: Int(CommandLine.arguments[3])!) }
-case "--spaces": MainActor.assumeIsolated {
-    let a = CommandLine.arguments
-    runSpacesExperiment(a: pid_t(a[2])!, b: pid_t(a[3])!, method: a[4], interval: Double(a[5])!, rounds: Int(a[6])!, recent: a[7] == "1")
-}
 case "--render": MainActor.assumeIsolated { renderReviewImages(to: CommandLine.arguments[2], resources: CommandLine.arguments[3]) }
 case "--icon": MainActor.assumeIsolated { writeIcon(to: CommandLine.arguments[2]) }
 case "--strings": MainActor.assumeIsolated { checkStrings(in: CommandLine.arguments[2]) }
