@@ -8,41 +8,48 @@ permissions:
 concurrency: { group: spaces-experiment, cancel-in-progress: true }
 jobs:
   spaces:
-    runs-on: xcode-27
-    timeout-minutes: 12
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: fixture-one, app: fixture, b: 1 }
-          - { name: fixture-two, app: fixture, b: 2 }
-          - { name: chrome-one, app: chrome, b: 1 }
-          - { name: chrome-two, app: chrome, b: 2 }
-    name: ${{ matrix.name }}
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+          - { os: macos-26, cases: fixture-1 }
+          - { os: macos-26, cases: fixture-2 }
+          - { os: macos-26, cases: chrome-1 }
+          - { os: macos-26, cases: chrome-2 }
+          - { os: xcode-27, cases: chrome-1 chrome-2 fixture-1 fixture-2 }
+    name: ${{ matrix.os }} ${{ matrix.cases }}
     steps:
       - uses: actions/checkout@v7
-      - run: sw_vers; ls -d /Applications/*Chrome* /Applications/*Code*; swift build --product LiveTest
+      - run: |
+          sw_vers; ls /Applications | grep -iE "chrome|code" || true
+          if [ ${{ matrix.os }} = xcode-27 ]; then echo DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer >> "$GITHUB_ENV"; fi
+      - run: swift build --product LiveTest
       - name: Experiment
         run: |
           L=.build/debug/LiveTest
           C="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-          if [ ${{ matrix.app }} = chrome ]; then
-            "$C" --user-data-dir=/tmp/c --no-first-run --no-default-browser-check --new-window about:blank > /dev/null 2>&1 & A=$!
-            sleep 8
-            "$C" --user-data-dir=/tmp/c --new-window about:version > /dev/null 2>&1 || true
-          else
-            $L --plain-fixture A 2 & A=$!
-          fi
-          $L --plain-fixture B ${{ matrix.b }} & B=$!
-          sleep 3
           try() { perl -e 'alarm 90; exec @ARGV' $L --spaces $A $B "$@" || true; }
-          try now 1.8 14 0
-          try now 1.8 10 1
-          try now 0.5 24 0
-          screencapture -x shot.png || true
-          kill $A $B
+          for case in ${{ matrix.cases }}; do
+            echo "=== $case"
+            if [ ${case%-*} = chrome ]; then
+              D=$(mktemp -d)
+              "$C" --user-data-dir=$D --no-first-run --no-default-browser-check --new-window about:blank > /dev/null 2>&1 & A=$!
+              sleep 8
+              perl -e 'alarm 10; exec @ARGV' "$C" --user-data-dir=$D --new-window about:version > /dev/null 2>&1 || true
+            else
+              $L --plain-fixture A 2 & A=$!
+            fi
+            $L --plain-fixture B ${case#*-} & B=$!
+            sleep 3
+            try now 1.8 14 0
+            try now 1.8 10 1
+            try now 0.5 24 0
+            screencapture -x shot-$case.png || true
+            kill $A $B || true
+            sleep 3
+          done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "shot-${{ matrix.name }}", path: shot.png }
+        with: { name: "shot-${{ strategy.job-index }}", path: "shot-*.png" }
