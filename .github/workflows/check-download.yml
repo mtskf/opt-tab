@@ -1,0 +1,39 @@
+name: Check download
+
+# Downloads the released app and checks that it is intact and starts.
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/check-download.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - name: Download and inspect
+        run: |
+          sw_vers
+          curl -fsSLO https://github.com/${{ github.repository }}/releases/latest/download/OptTab.zip
+          shasum -a 256 OptTab.zip
+          ditto -x -k OptTab.zip .
+          codesign --verify --deep --strict --verbose=2 OptTab.app
+          lipo -archs OptTab.app/Contents/MacOS/OptTab
+          plutil -p OptTab.app/Contents/Info.plist
+          spctl -a -vv OptTab.app || true  # not notarised, so a rejection is expected
+      - name: Start
+        run: |
+          open OptTab.app
+          sleep 15
+          pgrep -lx OptTab
+          ls ~/Library/Logs/DiagnosticReports | grep -i opttab && exit 1 || true
+          screencapture -x screen.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screen
+          path: screen.png
+          if-no-files-found: ignore
