@@ -98,8 +98,8 @@ macOS 27.3, with test windows and mostly with keys and clicks sent by a script. 
   mode over white and black while macOS is dark, and that macOS keeps its own appearance for the menu bar item.
 - 9 to 12, everything with VoiceOver, and all steps that remove the access.
 - 5: the long list in VS Code.
-- 6: the quick taps in Chrome and Finder. A switch between a full screen window and a desktop window of Chrome
-  sometimes brought VS Code to the front, while that was in full screen too. The cause is not known yet.
+- 6: the quick taps in Chrome and Finder. VS Code came to the front during this test, most likely because it was in
+  use on the same Mac at that time. It did not happen in 48 such switches of Chrome on a separate Mac with macOS 26.7.
 - 15: the panel used to stay behind the menu. This was fixed later, and checked only with a test program that sends the
   click to the panel.
 - 17: the dialog that the panel does not list.
