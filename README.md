@@ -25,9 +25,15 @@ OptTab, see [Development](docs/development.md).
 
 ## Install
 
-OptTab runs on macOS 14 or later. Read [Security](#security) first. Then download
-[OptTab.zip](https://github.com/mtskf/opt-tab/releases/latest/download/OptTab.zip), open it, and move
-`OptTab.app` to `/Applications`. OptTab is not notarised by Apple, so macOS stops it the first time:
+OptTab runs on macOS 14 or later. Read [Security](#security) first. Then install it in one of two ways:
+
+- With [Homebrew](https://brew.sh): `brew install --cask mtskf/tap/opt-tab`. Mind the hyphen: `opttab`, from
+  another tap, is a different app with the same name. If you already have `OptTab.app` in `/Applications`,
+  quit it and move it to the Trash first.
+- Or download [OptTab.zip](https://github.com/mtskf/opt-tab/releases/latest/download/OptTab.zip), open it,
+  and move `OptTab.app` to `/Applications`.
+
+OptTab is not notarised by Apple, so macOS stops it the first time, also after an install with Homebrew:
 
 1. Open OptTab, and choose Done in the warning.
 2. In System Settings > Privacy & Security, scroll down, choose Open Anyway, and then Open.
@@ -81,7 +87,8 @@ Click the menu bar icon, or the gear at the top right of the panel while you hol
 ## Conflicts
 
 - A Karabiner-Elements rule for Option+Tab must be disabled, or OptTab never sees the key.
-- Other switchers that use Option+Tab, such as AltTab, must be quit.
+- Other switchers that use Option+Tab, such as AltTab or the other app named OptTab (`opttab` from
+  `konaito/tap`), must be quit.
 - If Karabiner maps `right_option` to `fn`, as on the author's Mac, only the left Option key works.
 
 If the keys still do nothing, [these checks](docs/development.md#if-the-keys-do-nothing) can help.
