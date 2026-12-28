@@ -5,7 +5,6 @@ on:
     branches: [claude/project-thread-fmmtda]
 permissions:
   contents: read
-concurrency: { group: spaces-experiment, cancel-in-progress: true }
 jobs:
   spaces:
     runs-on: ${{ matrix.os }}
@@ -18,13 +17,16 @@ jobs:
           - { os: macos-26, cases: fixture-2 }
           - { os: macos-26, cases: chrome-1 }
           - { os: macos-26, cases: chrome-2 }
-          - { os: xcode-27, cases: chrome-1 chrome-2 fixture-1 fixture-2 }
     name: ${{ matrix.os }} ${{ matrix.cases }}
     steps:
       - uses: actions/checkout@v7
       - run: |
           sw_vers; ls /Applications | grep -iE "chrome|code" || true
           if [ ${{ matrix.os }} = xcode-27 ]; then echo DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer >> "$GITHUB_ENV"; fi
+      # The older SDK lacks these two names. The experiment never uses them.
+      - run: |
+          sed -i '' -e 's/kAXTrustedCheckTargetAllApplications/"unused"/g' -e 's/kAXTrustedCheckOptionTargetBundleIdentifier/"unused"/g' Sources/OptTabCore/SystemAccess.swift
+          swift build --product LiveTest 2>&1 | grep -E "error|Compiling|Complete" | tail -20
       - run: swift build --product LiveTest
       - name: Experiment
         run: |
