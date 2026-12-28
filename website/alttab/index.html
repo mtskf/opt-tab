@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AltTab alternative for Mac: OptTab and AltTab compared</title>
+<meta name="description" content="OptTab adds ⌥Tab for the windows of the current app to the ⌘Tab of macOS. An honest comparison with AltTab: features, price, permissions, and when to choose which.">
+<link rel="canonical" href="https://mtskf.github.io/opt-tab/alttab/">
+<link rel="alternate" hreflang="en" href="https://mtskf.github.io/opt-tab/alttab/">
+<link rel="alternate" hreflang="ja" href="https://mtskf.github.io/opt-tab/ja/alttab/">
+<link rel="alternate" hreflang="x-default" href="https://mtskf.github.io/opt-tab/alttab/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OptTab">
+<meta property="og:url" content="https://mtskf.github.io/opt-tab/alttab/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:title" content="AltTab alternative for Mac: OptTab and AltTab compared">
+<meta property="og:description" content="OptTab adds ⌥Tab for the windows of the current app to the ⌘Tab of macOS. An honest comparison with AltTab: features, price, permissions, and when to choose which.">
+<meta property="og:image" content="https://mtskf.github.io/opt-tab/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The OptTab panel: a list of the windows of the current app.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg">
+<link rel="preload" href="../fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../prefs.js" data-japanese="../ja/alttab/"></script>
+<link rel="stylesheet" href="../style.css">
+<script src="../site.js" defer></script>
+</head>
+<body>
+<header class="header wrap">
+  <a class="name" href="../" aria-label="OptTab home"><img src="../icon.svg" alt="" width="30" height="30">OptTab</a>
+  <nav class="languages" aria-label="Language">
+    <a href="../ja/alttab/" lang="ja" hreflang="ja">日本語</a>
+    <a href="./" lang="en" hreflang="en" aria-current="page">English</a>
+  </nav>
+  <a class="github" href="https://github.com/mtskf/opt-tab">GitHub</a>
+  <button class="theme" type="button" data-to-dark="Switch to dark mode" data-to-light="Switch to light mode" hidden>
+    <svg aria-hidden="true" class="moon"><use href="../icons.svg#moon"></use></svg>
+    <svg aria-hidden="true" class="sun"><use href="../icons.svg#sun"></use></svg>
+  </button>
+</header>
+
+<main class="compare wrap">
+  <h1><span class="phrase">Looking for an</span> <span class="phrase">AltTab alternative?</span></h1>
+  <p class="lead muted">macOS already switches apps with ⌘Tab. OptTab only adds the missing half: ⌥Tab for the windows of the app you’re in. AltTab does much more. Here is how they differ.</p>
+  <div class="buttons">
+    <a class="button" href="../#get"><svg aria-hidden="true"><use href="../icons.svg#download"></use></svg>Get OptTab</a>
+    <a class="button quiet" href="https://alt-tab.app/">AltTab website</a>
+  </div>
+
+  <table>
+    <caption>OptTab and AltTab compared</caption>
+    <thead>
+      <tr><td></td><th scope="col">OptTab</th><th scope="col">AltTab</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">⌥Tab shows</th><td>The windows of the current app</td><td>The windows of all apps, or only of the current app if you set it so</td></tr>
+      <tr><th scope="row">You choose from</th><td>A list of titles</td><td>Thumbnails. App icons or titles with Pro</td></tr>
+      <tr><th scope="row">Preview before you switch</th><td>No</td><td>Yes</td></tr>
+      <tr><th scope="row">Search</th><td>No</td><td>With Pro</td></tr>
+      <tr><th scope="row">Your own shortcuts</th><td>No. Always ⌥Tab and ⌥⇧Tab</td><td>Yes. More than one with Pro</td></tr>
+      <tr><th scope="row">Price</th><td>Free</td><td>Free. Pro is a one-time $9.99, or $24.99 with all future updates</td></tr>
+      <tr><th scope="row">Source code</th><td>Open, MIT. About 3,500 lines</td><td>Open, GPL-3.0</td></tr>
+      <tr><th scope="row">Permissions</th><td>Accessibility</td><td>Accessibility. Screen Recording is optional, for thumbnails and previews</td></tr>
+      <tr><th scope="row">Network</th><td>No network code</td><td>Checks for updates and Pro licences. No tracking, says its website</td></tr>
+      <tr><th scope="row">Notarised by Apple</th><td>No. macOS stops it the first time</td><td>Yes</td></tr>
+      <tr><th scope="row">Updates</th><td>By hand, or with Homebrew. You usually grant the permission again</td><td>Built in</td></tr>
+      <tr><th scope="row">macOS</th><td>14 or later</td><td>12 or later</td></tr>
+    </tbody>
+  </table>
+
+  <div class="grid">
+    <section>
+      <h2>Choose OptTab if</h2>
+      <ul>
+        <li>you are happy with ⌘Tab for apps, and only miss a way to switch windows</li>
+        <li>a short list of titles is all you want to see</li>
+        <li>you prefer an app without network code, small enough to read</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Choose AltTab if</h2>
+      <ul>
+        <li>you want one shortcut for the windows of all apps</li>
+        <li>you find windows by how they look, or by searching</li>
+        <li>you want settings, automatic updates and an app notarised by Apple</li>
+      </ul>
+    </section>
+  </div>
+
+  <p class="muted">Both use ⌥Tab, so quit one before you open the other. OptTab can miss a window on another Space; <a href="https://github.com/mtskf/opt-tab#limits">its limits</a> are listed on GitHub.</p>
+  <p class="muted">Checked on 28 December 2026 with AltTab 11.12.0, on <a href="https://alt-tab.app/pricing">its website</a> and in <a href="https://github.com/lwouis/alt-tab-macos">its source code</a>. AltTab is a separate project with no connection to OptTab.</p>
+</main>
+
+<footer class="footer wrap">
+  <span>OptTab is open source under the MIT licence.</span>
+  <a href="https://github.com/mtskf/opt-tab/blob/main/docs/how-it-works.md">How it works</a>
+  <a href="https://github.com/mtskf/opt-tab#security">Security</a>
+</footer>
+</body>
+</html>

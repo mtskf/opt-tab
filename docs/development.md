@@ -209,6 +209,8 @@ The website is the `website` folder: plain HTML, CSS and JavaScript with no buil
     python3 -m http.server -d website     # then open http://localhost:8000
 
 - `index.html` is the English page and `ja/index.html` the Japanese one. Change both together.
+- `alttab/index.html` and `ja/alttab/index.html` compare OptTab with AltTab. Check them, and their date, after a
+  release of either app that changes something in the table.
 - `card.png` and `ja/card.png` (1200 × 630) are what X and other sites show for a link. Update the `og:` tags
   of the page together with its title and description.
 - After a change to the Japanese text, run `scripts/website-fonts.sh`. The font holds only the kanji that

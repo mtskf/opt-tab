@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AltTab の代わりを探している人へ：OptTab と AltTab の比較</title>
+<meta name="description" content="macOS 標準の ⌘Tab に、今のアプリのウィンドウを切り替える ⌥Tab を足すのが OptTab です。AltTab との機能、料金、許可の違いと、どちらが向いているかを正直にまとめました。">
+<link rel="canonical" href="https://mtskf.github.io/opt-tab/ja/alttab/">
+<link rel="alternate" hreflang="en" href="https://mtskf.github.io/opt-tab/alttab/">
+<link rel="alternate" hreflang="ja" href="https://mtskf.github.io/opt-tab/ja/alttab/">
+<link rel="alternate" hreflang="x-default" href="https://mtskf.github.io/opt-tab/alttab/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OptTab">
+<meta property="og:url" content="https://mtskf.github.io/opt-tab/ja/alttab/">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="AltTab の代わりを探している人へ：OptTab と AltTab の比較">
+<meta property="og:description" content="macOS 標準の ⌘Tab に、今のアプリのウィンドウを切り替える ⌥Tab を足すのが OptTab です。AltTab との機能、料金、許可の違いと、どちらが向いているかを正直にまとめました。">
+<meta property="og:image" content="https://mtskf.github.io/opt-tab/ja/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OptTab のパネル。今のアプリのウィンドウが一覧になっています。">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../icon.svg">
+<link rel="preload" href="../../fonts/zen-kaku-gothic-new-bold.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../../prefs.js"></script>
+<link rel="stylesheet" href="../../style.css">
+<script src="../../site.js" defer></script>
+</head>
+<body>
+<header class="header wrap">
+  <a class="name" href="../" aria-label="OptTab のトップページ"><img src="../../icon.svg" alt="" width="30" height="30">OptTab</a>
+  <nav class="languages" aria-label="言語">
+    <a href="./" lang="ja" hreflang="ja" aria-current="page">日本語</a>
+    <a href="../../alttab/" lang="en" hreflang="en">English</a>
+  </nav>
+  <a class="github" href="https://github.com/mtskf/opt-tab">GitHub</a>
+  <button class="theme" type="button" data-to-dark="ダーク表示に切り替える" data-to-light="ライト表示に切り替える" hidden>
+    <svg aria-hidden="true" class="moon"><use href="../../icons.svg#moon"></use></svg>
+    <svg aria-hidden="true" class="sun"><use href="../../icons.svg#sun"></use></svg>
+  </button>
+</header>
+
+<main class="compare wrap">
+  <h1><span class="phrase">AltTab の代わりを</span><span class="phrase">探していますか？</span></h1>
+  <p class="lead muted">アプリの切り替えは、macOS 標準の ⌘Tab でできます。OptTab が足すのは残りの半分、今のアプリのウィンドウを切り替える ⌥Tab だけです。AltTab はもっと多機能です。違いをまとめました。</p>
+  <div class="buttons">
+    <a class="button" href="../#get"><svg aria-hidden="true"><use href="../../icons.svg#download"></use></svg>OptTab を入手</a>
+    <a class="button quiet" href="https://alt-tab.app/">AltTab のサイト</a>
+  </div>
+
+  <table>
+    <caption>OptTab と AltTab の比較</caption>
+    <thead>
+      <tr><td></td><th scope="col">OptTab</th><th scope="col">AltTab</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">⌥Tab で出るもの</th><td>今のアプリのウィンドウ</td><td>すべてのアプリのウィンドウ。設定で今のアプリだけにもできる</td></tr>
+      <tr><th scope="row">選びかた</th><td>タイトルの一覧</td><td>サムネイル。アイコンやタイトルの一覧は Pro</td></tr>
+      <tr><th scope="row">切り替える前のプレビュー</th><td>なし</td><td>あり</td></tr>
+      <tr><th scope="row">検索</th><td>なし</td><td>Pro にあり</td></tr>
+      <tr><th scope="row">キーの変更</th><td>できない。⌥Tab と ⌥⇧Tab だけ</td><td>できる。複数のキーは Pro</td></tr>
+      <tr><th scope="row">料金</th><td>無料</td><td>無料。Pro は買い切りで 9.99 ドル、今後の更新もすべて含むと 24.99 ドル</td></tr>
+      <tr><th scope="row">ソースコード</th><td>公開、MIT。約 3,500 行</td><td>公開、GPL-3.0</td></tr>
+      <tr><th scope="row">必要な許可</th><td>アクセシビリティ</td><td>アクセシビリティ。画面収録は任意で、サムネイルとプレビューに使う</td></tr>
+      <tr><th scope="row">通信</th><td>通信するコードなし</td><td>更新と Pro ライセンスの確認。追跡はしないと公式サイトに記載</td></tr>
+      <tr><th scope="row">Apple の公証</th><td>なし。初回は macOS が止める</td><td>あり</td></tr>
+      <tr><th scope="row">更新</th><td>手動か Homebrew。許可はたいてい付け直し</td><td>アプリが自動で確認</td></tr>
+      <tr><th scope="row">macOS</th><td>14 以降</td><td>12 以降</td></tr>
+    </tbody>
+  </table>
+
+  <div class="grid">
+    <section>
+      <h2>OptTab が向いている人</h2>
+      <ul>
+        <li>アプリの切り替えは ⌘Tab で満足で、ウィンドウの切り替えだけが足りない</li>
+        <li>タイトルの短い一覧だけで十分</li>
+        <li>通信するコードがなく、自分で読めるほど小さいアプリがいい</li>
+      </ul>
+    </section>
+    <section>
+      <h2>AltTab が向いている人</h2>
+      <ul>
+        <li>すべてのアプリのウィンドウを、1 つのキーで切り替えたい</li>
+        <li>ウィンドウを見た目や検索で探したい</li>
+        <li>細かい設定、自動の更新、Apple の公証がほしい</li>
+      </ul>
+    </section>
+  </div>
+
+  <p class="muted">どちらも ⌥Tab を使うので、片方を終了してからもう片方を開いてください。OptTab は、別の操作スペースにあるウィンドウを見つけられないことがあります。<a href="https://github.com/mtskf/opt-tab#limits">できないこと</a>は GitHub に英語でまとめています。</p>
+  <p class="muted">2026 年 12 月 28 日に、AltTab 11.12.0 について<a href="https://alt-tab.app/pricing">公式サイト</a>と<a href="https://github.com/lwouis/alt-tab-macos">ソースコード</a>で確認しました。AltTab は OptTab とは関係のない別のプロジェクトです。</p>
+</main>
+
+<footer class="footer wrap">
+  <span>OptTab は MIT ライセンスのオープンソースです。</span>
+  <a href="https://github.com/mtskf/opt-tab/blob/main/docs/how-it-works.md">詳しいしくみ</a>
+  <a href="https://github.com/mtskf/opt-tab#security">セキュリティ</a>
+</footer>
+</body>
+</html>
