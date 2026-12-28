@@ -62,6 +62,9 @@ app for Apple silicon and Intel, and publishes it as `OptTab.zip`, which the web
 workflow there and enter a version such as `1.0.0`. The tag is made only when everything has worked. A pull
 request that changes the workflow or `scripts/build-app.sh` runs it too, without publishing.
 
+After a release, run the [Cask](https://github.com/mtskf/homebrew-tap/actions/workflows/cask.yml) workflow in
+the Homebrew tap. It moves the `opt-tab` cask to the new version. Until then Homebrew installs the old one.
+
 The app has an ad hoc signature and is not notarised, because that needs a paid Apple Developer membership.
 So macOS stops it the first time, and usually asks for the permission again after an update.
 
