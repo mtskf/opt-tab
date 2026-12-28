@@ -6,6 +6,8 @@ panel is a list of window titles under the app's name. It follows the system lig
 in the one you choose. The text is in English, Japanese or Simplified Chinese, following the system
 language, with English for any other language, including Traditional Chinese.
 
+[Website](https://mtskf.github.io/opt-tab/) · [日本語のサイト](https://mtskf.github.io/opt-tab/ja/)
+
 <img src="docs/images/panel.png" width="560" alt="The OptTab panel: an app's name above a list of its window titles. The current window is bold with a blue dot, the selected one is highlighted, and icons mark full screen and minimised windows.">
 
 | Key | Action |
