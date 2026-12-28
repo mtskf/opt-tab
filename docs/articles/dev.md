@@ -1,4 +1,4 @@
-⌘Tab on a Mac switches between apps, and only apps. If you have three browser windows and two editor windows open, it can't take you to one particular window. macOS also has ⌘`` ` ``, which steps through the windows of the current app, but it shows no list, so you find out which window is next by landing on it.
+⌘Tab on a Mac switches between apps, and only apps. If you have three browser windows and two editor windows open, it can't take you to one particular window. macOS also has ⌘\`, which steps through the windows of the current app, but it shows no list, so you find out which window is next by landing on it.
 
 I wanted to pick a window from a list, the way Alt+Tab works on Windows. So I built **OptTab**, a small, free and open source Mac app that adds **⌥Tab** next to the ⌘Tab you already use.
 
