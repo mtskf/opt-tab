@@ -1,0 +1,15 @@
+name: Idea / 要望
+description: Something you would like OptTab to do. こうなったらいい、という提案
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do? / 何ができるといいですか？
+      description: Write in English or Japanese. An example of when you need it helps. 日本語でも英語でも書けます。どんなときに必要かの例があると助かります
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What do you do now instead? / 今はどうしていますか？

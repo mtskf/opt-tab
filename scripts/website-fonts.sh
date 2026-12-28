@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rebuilds the fonts in website/fonts. Run it after changing the Japanese text of the website: the
-# Japanese font holds only the kanji that the page uses. Needs fonttools and brotli from pip.
+# Japanese font holds only the kanji that the pages use. Needs fonttools and brotli from pip.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,9 +18,10 @@ curl -fsSL -o "$out/zen-kaku-gothic-new-OFL.txt" "$source/zenkakugothicnew/OFL.t
 # Latin, punctuation and ⌘.
 pyftsubset "$tmp/geist.ttf" --flavor=woff2 --layout-features='*' --output-file="$out/geist.woff2" \
     --unicodes=20-7E,A0-FF,2013,2014,2018-201D,2026,2318
-# ASCII, all kana, the key symbols and the characters of the page.
+# ASCII, all kana, the key symbols and the characters of the Japanese pages.
+cat website/ja/index.html website/ja/*/index.html > "$tmp/text"
 for weight in regular bold; do
     pyftsubset "$tmp/$weight.ttf" --flavor=woff2 --layout-features='*' \
         --output-file="$out/zen-kaku-gothic-new-$weight.woff2" \
-        --unicodes=20-7E,3000-30FF,2318,2325,21E5,21E7 --text-file=website/ja/index.html
+        --unicodes=20-7E,3000-30FF,2318,2325,21E5,21E7 --text-file="$tmp/text"
 done

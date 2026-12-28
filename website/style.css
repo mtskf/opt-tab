@@ -237,9 +237,39 @@ svg { display: block; flex: none; width: 1em; height: 1em; fill: none; stroke: c
 .get li + li { margin-top: 6px; }
 .get p { color: #c9c9ce; }
 .get h2 + p { margin: 14px 0 24px; }
+.get .brew { margin: 26px 0 10px; font-size: 15px; }
 .get h3 { font-size: 17px; line-height: 1.75; }
 .get h3 + p { margin: 4px 0 14px; font-size: 15px; }
 .get pre { padding: 22px 24px; border-radius: 14px; overflow-x: auto; background: #26272a; color: #f2f2f4; font: 15px/1.8 var(--mono); }
+
+/* The comparison with AltTab */
+.header a.name { gap: 12px; text-decoration: none; }
+.compare { padding-block: clamp(32px, 5vw, 64px) clamp(48px, 7vw, 88px); }
+.compare h1 { font-size: clamp(32px, 4.8vw, 56px); }
+.compare .lead { margin: 20px 0 28px; max-width: 720px; }
+.compare table { width: 100%; margin-top: clamp(40px, 6vw, 64px); border-collapse: collapse; table-layout: fixed; text-align: left; }
+.compare caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.compare thead td { width: 22%; }
+.compare thead th { padding: 16px 20px 12px; font-size: 22px; font-weight: var(--heading); }
+.compare tbody tr { border-top: 1px solid var(--tile-line); }
+.compare tbody th { padding: 16px 20px 16px 0; color: var(--muted); font-weight: 400; }
+.compare tbody td { padding: 16px 20px; }
+.compare :is(thead th:nth-child(2), tbody td:nth-of-type(1)) { background: var(--tile); }
+.compare thead th:nth-child(2) { border-radius: 16px 16px 0 0; }
+.compare tbody tr:last-child td:nth-of-type(1) { border-radius: 0 0 16px 16px; }
+.compare .grid { margin: clamp(48px, 6vw, 72px) 0 40px; }
+.compare h2 { font-size: clamp(22px, 2.6vw, 28px); }
+.compare ul { margin: 16px 0 0; padding-left: 1.2em; }
+.compare li + li { margin-top: 8px; }
+.compare .grid ~ p { margin-top: 14px; max-width: 760px; font-size: 15px; }
+@media (max-width: 640px) {
+  .compare tr { display: grid; grid-template-columns: 1fr 1fr; }
+  .compare thead td { display: none; }
+  .compare thead th { padding: 12px 14px; font-size: 19px; }
+  .compare tbody th { grid-column: 1 / -1; padding: 14px 14px 4px; font-size: 14px; }
+  .compare tbody td { padding: 6px 14px 14px; font-size: 15px; line-height: 1.6; }
+  .compare :is(thead th:nth-child(2), tbody td:nth-of-type(1), tbody tr:last-child td:nth-of-type(1)) { border-radius: 12px; }
+}
 
 .footer { padding-block: 26px 34px; display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--muted); font-size: 14px; }
 .footer span { flex: 1 1 200px; }

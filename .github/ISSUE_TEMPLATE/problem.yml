@@ -1,0 +1,45 @@
+name: Problem / 不具合
+description: Something does not work as you expect. 思ったとおりに動かないとき
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Japanese. Everyone can read this report, so leave out window titles that are private.
+
+        日本語でも英語でも書けます。誰でも読めるので、人に見せたくないウィンドウのタイトルは書かないでください。
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / 何が起きましたか？
+      description: What you did, what you expected, and what happened instead. したこと、期待したこと、実際に起きたこと
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: In which app? / どのアプリで？
+      placeholder: Safari
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version / macOS のバージョン
+      placeholder: "27.3"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OptTab version / OptTab のバージョン
+      description: Select OptTab in Finder and choose File > Get Info. Finder で OptTab を選び、「ファイル」>「情報を見る」
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it? / 入れかた
+      options:
+        - Download / ダウンロード
+        - Homebrew
+        - Built it myself / 自分でビルド
