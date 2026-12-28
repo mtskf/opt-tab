@@ -17,6 +17,8 @@ jobs:
           - { os: macos-26, cases: fixture-2 }
           - { os: macos-26, cases: chrome-1 }
           - { os: macos-26, cases: chrome-2 }
+          - { os: macos-26, cases: chrome-code }
+          - { os: xcode-27, cases: chrome-2 chrome-code chrome-1 fixture-2 }
     name: ${{ matrix.os }} ${{ matrix.cases }}
     steps:
       - uses: actions/checkout@v7
@@ -43,7 +45,14 @@ jobs:
             else
               $L --plain-fixture A 2 & A=$!
             fi
-            $L --plain-fixture B ${case#*-} & B=$!
+            if [ ${case#*-} = code ]; then
+              V="$RUNNER_TEMP/Visual Studio Code.app"
+              [ -d "$V" ] || { curl -sSL -o v.zip "https://update.code.visualstudio.com/latest/darwin-universal/stable" && ditto -xk v.zip "$RUNNER_TEMP"; }
+              "$V/Contents/MacOS/"* --user-data-dir=$(mktemp -d) --skip-welcome --skip-release-notes --disable-workspace-trust "$PWD" > /dev/null 2>&1 & B=$!
+              sleep 12
+            else
+              $L --plain-fixture B ${case#*-} & B=$!
+            fi
             sleep 3
             try now 1.8 14 0
             try now 1.8 10 1

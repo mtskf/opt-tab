@@ -60,7 +60,7 @@ private func onScreen(_ pid: pid_t) -> Int {
     _ = try? WindowCycler.windows(pid: a, seen: &seen)
     enterFullScreen(b)
     enterFullScreen(a)
-    var wrong = 0, transient = 0, notReached = 0
+    var toFull = 0, toDesk = 0, wrong = 0, transient = 0, notReached = 0
     for round in 1...rounds {
         if recent { bringToFront(b); pause(1.5); bringToFront(a); pause(1.5) }
         guard let read = try? WindowCycler.windows(pid: a, seen: &seen) else { print("read failed"); continue }
@@ -69,9 +69,11 @@ private func onScreen(_ pid: pid_t) -> Int {
                         includeMinimised: false, now: 0, isMinimised: \.isMinimised, isFullScreen: \.isFullScreen,
                         isOnOtherSpace: \.isOnOtherSpace)
         // Always across the Spaces.
-        let isFull = read.focused?.isFullScreen ?? false
+        // `focused` itself lacks the full screen mark.
+        let isFull = read.all.first { $0 == read.focused }?.isFullScreen ?? false
         guard let target = state.windows.first(where: { isFull ? !$0.isFullScreen : $0.isFullScreen || $0.isOnOtherSpace })
         else { print("round \(round): no target in \(state.windows.count) windows"); pause(1); continue }
+        if target.isFullScreen { toFull += 1 } else { toDesk += 1 }
         if method == "first" { bringToFront(a) }
         let done = WindowCycler.activate(target)
         if method == "after" { bringToFront(a) }
@@ -90,12 +92,12 @@ private func onScreen(_ pid: pid_t) -> Int {
         let reached = after == target
         if last != a { wrong += 1 } else if timeline.count > 1 { transient += 1 }
         if !reached { notReached += 1 }
-        if last != a || timeline.count > 1 || !reached || round <= 2 {
+        if last != a || timeline.count > 1 || !reached || round <= 4 {
             print("round \(round) to \(target.isFullScreen ? "full" : "desk") menu=\(target.isKnownOnlyFromMenu) done=\(done)",
                   "front=\(timeline) reached=\(reached) onscreen A=\(onScreen(a)) B=\(onScreen(b))")
         }
         if last != a { bringToFront(a); pause(1.5) }
     }
-    print("RESULT method=\(method) interval=\(interval) recent=\(recent): wrong \(wrong), transient \(transient), notReached \(notReached) of \(rounds)")
+    print("RESULT method=\(method) interval=\(interval) recent=\(recent): wrong \(wrong), transient \(transient), notReached \(notReached) of \(rounds), to full \(toFull), to desk \(toDesk)")
     exit(0)
 }
