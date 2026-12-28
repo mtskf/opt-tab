@@ -25,7 +25,7 @@ jobs:
           if [ ${{ matrix.os }} = xcode-27 ]; then echo DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer >> "$GITHUB_ENV"; fi
       # The older SDK lacks these two names. The experiment never uses them.
       - run: |
-          sed -i '' -e 's/kAXTrustedCheckTargetAllApplications/"unused"/g' -e 's/kAXTrustedCheckOptionTargetBundleIdentifier/"unused"/g' Sources/OptTabCore/SystemAccess.swift
+          sed -i '' -e 's/kAXTrustedCheckTargetAllApplications/("unused" as CFString)/g' -e 's/kAXTrustedCheckOptionTargetBundleIdentifier/("unused" as CFString)/g' Sources/OptTabCore/SystemAccess.swift
           swift build --product LiveTest 2>&1 | grep -E "error|Compiling|Complete" | tail -20
       - run: swift build --product LiveTest
       - name: Experiment
