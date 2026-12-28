@@ -206,6 +206,8 @@ The website is the `website` folder: plain HTML, CSS and JavaScript with no buil
     python3 -m http.server -d website     # then open http://localhost:8000
 
 - `index.html` is the English page and `ja/index.html` the Japanese one. Change both together.
+- `card.png` and `ja/card.png` (1200 × 630) are what X and other sites show for a link. Update the `og:` tags
+  of the page together with its title and description.
 - After a change to the Japanese text, run `scripts/website-fonts.sh`. The font holds only the kanji that
   the page uses, and any other one appears in the system font.
 - A push to `main` that changes the folder puts it on GitHub Pages, through
