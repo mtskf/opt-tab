@@ -13,10 +13,24 @@ and is not part of the app. While the terminal has the permission, every program
 other apps too. If you gave it only for `LiveTest`, remove it when you are done. `LiveTest` also has:
 
     swift run LiveTest --full-screen                  # switch to and from a full screen test window
+    swift run LiveTest --keys build/OptTab.app        # test the built app with real keys and a click
     swift run LiveTest --render <folder> Resources    # draw the panel and guide with made-up titles
     swift run LiveTest --strings build/OptTab.app     # check the languages, icon and licence notice in a built app
 
 The full screen test takes over the screen for about 20 seconds.
+
+The keys test takes over the front app, the keyboard and the pointer for about 15 seconds: do not type or move
+the mouse meanwhile. Quit OptTab first, because the test does not start while another copy runs. It opens its own
+test app with three windows and starts the given OptTab itself, which should work with the terminal's
+Accessibility permission. Your stored settings are not used for what it tests, and are not changed. If another
+app comes to the front, it releases ⌥, sends nothing more and fails. It covers these parts of the
+[manual tests](#manual-tests), only with its own windows:
+
+- 1 and 2: a quick tap switches to the next window without the panel, and with ⌥ held, ⇥ selects a window in the
+  panel and no window changes until ⌥ is released.
+- 4: Esc closes the panel and changes nothing.
+- 15: a click on the gear closes the panel and opens the menu, which stays open when ⌥ is released. Esc closes
+  it, and the front app and its window stay the same.
 
 Rendering also checks that the panel follows a light or dark mode change and looks different in the
 two modes, that VoiceOver gets the panel's texts in every language, with the place of a Finder folder and
@@ -91,7 +105,8 @@ registered. If it does not, watch the [log](#logs) while pressing ⌥⇥ in an a
 Automated tests cover the selection logic, including one window, no window and the pointer, which windows of other
 Spaces are listed and where Finder's folders are, with stand-in apps, the panel's rows, short titles, header, gear, scrolling and size, the menu
 items for the icon and the appearance, what opening OptTab again does, and restoring and raising the test app's windows.
-They do not cover the keys, the mouse and the system settings below. Most items were checked in December 2026 on
+Only the [keys test](#tests) sends real keys and a click, for a few of the steps below. Nothing automated covers
+the rest of the keys and the mouse, or the system settings. Most items were checked in December 2026 on
 macOS 27.3, with test windows and mostly with keys and clicks sent by a script. These parts have not been tested yet:
 
 - 8: everything about Appearance in the app itself. A test program showed only that the panel can be read in light
