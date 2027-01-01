@@ -8,9 +8,10 @@ signing and logs. [How it works](how-it-works.md) explains the behaviour.
     swift test                    # unit tests
     swift run LiveTest            # drives the core against its own small test windows
 
-`LiveTest` needs the Accessibility permission for the terminal it runs in. It is a developer tool
-and is not part of the app. While the terminal has the permission, every program you run in it can control
-other apps too. If you gave it only for `LiveTest`, remove it when you are done. `LiveTest` also has:
+`LiveTest` is a developer tool and is not part of the app. Without options, and with `--full-screen` or `--keys`, it
+needs the Accessibility permission for the terminal it runs in. While the terminal has the permission, every program
+you run in it can control other apps too. If you gave it only for `LiveTest`, remove it when you are done. `--render`
+and `--strings` need no permission. `LiveTest` also has:
 
     swift run LiveTest --full-screen                  # switch to and from a full screen test window
     swift run LiveTest --keys build/OptTab.app        # test the built app with real keys and a click
@@ -18,8 +19,7 @@ other apps too. If you gave it only for `LiveTest`, remove it when you are done.
     swift run LiveTest --strings build/OptTab.app     # check the languages, icon and licence notice in a built app
 
 Every pull request that changes more than `website/` or Markdown files runs the unit tests, builds the app and runs
-`--strings` and `--render` on GitHub. The other tests need the Accessibility permission, so run them yourself.
-Nobody looks at the images there.
+`--strings` and `--render` on GitHub. Run the tests that need the permission yourself. Nobody looks at the images there.
 
 The full screen test takes over the screen for about 20 seconds.
 
