@@ -45,8 +45,8 @@ private final class FixtureWindow: NSWindow {
     app.run()
 }
 
-/// An ordinary app in front, with a Window menu: W1 and W3 in windows, W2 in full screen. End of input quits.
-@MainActor func runFullScreenFixture() {
+/// An ordinary app in front, with a Window menu and three windows, W2 in full screen if asked for. End of input quits.
+@MainActor func runFrontFixture(fullScreen: Bool) {
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
     let bar = NSMenu()
@@ -67,16 +67,18 @@ private final class FixtureWindow: NSWindow {
         window.makeKeyAndOrderFront(nil)
         return window
     }
-    // Only once the app is in front, because becoming active can give the focus to another window. A user also
-    // enters full screen from the window they are on.
-    NotificationCenter.default.addObserver(
-        forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
-    ) { _ in
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            MainActor.assumeIsolated {
-                guard !windows[1].styleMask.contains(.fullScreen) else { return }
-                windows[1].makeKeyAndOrderFront(nil)
-                windows[1].toggleFullScreen(nil)
+    if fullScreen {
+        // Only once the app is in front, because becoming active can give the focus to another window. A user also
+        // enters full screen from the window they are on.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                MainActor.assumeIsolated {
+                    guard !windows[1].styleMask.contains(.fullScreen) else { return }
+                    windows[1].makeKeyAndOrderFront(nil)
+                    windows[1].toggleFullScreen(nil)
+                }
             }
         }
     }
