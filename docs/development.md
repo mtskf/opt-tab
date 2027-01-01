@@ -22,9 +22,9 @@ The full screen test takes over the screen for about 20 seconds.
 The keys test takes over the front app, the keyboard and the pointer for about 15 seconds: do not type or move
 the mouse meanwhile. Quit OptTab first, because the test does not start while another copy runs. It opens its own
 test app with three windows and starts the given OptTab itself. On macOS 27.3, that OptTab worked with the
-terminal's Accessibility permission, also with an ad hoc signature. Your stored settings are not used for what it tests, and are not changed. If another
-app comes to the front, it releases ⌥, sends nothing more and fails. It covers these parts of the
-[manual tests](#manual-tests), only with its own windows:
+terminal's Accessibility permission, also with an ad hoc signature. Your stored settings are not used for what it
+tests, and are not changed. If another app comes to the front, even briefly, it releases ⌥, sends nothing more
+and fails. It covers these parts of the [manual tests](#manual-tests), only with its own windows:
 
 - 1 and 2: a quick tap switches to the next window without the panel, and with ⌥ held, ⇥ selects a window in the
   panel and no window changes until ⌥ is released.
@@ -115,8 +115,8 @@ macOS 27.3, with test windows and mostly with keys and clicks sent by a script. 
 - 5: the long list in VS Code.
 - 6: the quick taps in Chrome and Finder. VS Code came to the front during this test, most likely because it was in
   use on the same Mac at that time. It did not happen in 48 such switches of Chrome on a separate Mac with macOS 26.7.
-- 15: the panel used to stay behind the menu. This was fixed later, and checked only with a test program that sends the
-  click to the panel.
+- 15: the steps on a second display. Choosing an item and keeping the button down have not been repeated since the
+  panel was changed to go away before the menu opens. A click on the gear and Esc have, with the keys test.
 - 17: the dialog that the panel does not list.
 - 20: the second profile, the Guest window and Obsidian.
 
