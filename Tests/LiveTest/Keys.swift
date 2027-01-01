@@ -148,10 +148,17 @@ private struct Stop: Error {
     /// Holds Option and presses Tab. Returns the window number of the panel once it has faded in.
     private func openPanel() throws -> Int {
         guard overlays().isEmpty else { throw Stop(reason: "a panel or menu is already open") }
+        let before = order()
         try holdOption()
         try press(kVK_Tab, flags: .maskAlternate)
         let appeared = wait { overlays().count == 1 && overlays().first?.alpha == 1 }
-        guard appeared, let panel = overlays().first else { throw Stop(reason: "the panel did not appear") }
+        guard appeared, let panel = overlays().first else {
+            try requireFixtureInFront()
+            // A new order means that OptTab took this for a quick tap.
+            throw Stop(reason: """
+                the panel did not appear: \(before) -> \(order()), modifiers \(heldModifiers().rawValue)
+                """)
+        }
         check("the panel appears while Option is held", true)
         return panel.number
     }
@@ -168,7 +175,12 @@ private struct Stop: Error {
         holdsOption = true
         hasPressedOption = true
         down.post(tap: .cghidEventTap)
-        pause(0.01)
+        // It takes some milliseconds to arrive. OptTab would take a Tab before that for a quick tap.
+        let end = Date().addingTimeInterval(1)
+        while !heldModifiers().contains(.maskAlternate) {
+            guard Date() < end else { throw Stop(reason: "Option did not arrive") }
+            pause(0.002)
+        }
     }
 
     /// Without a check of the front app: a key that stays down is worse than a release in the wrong place.
