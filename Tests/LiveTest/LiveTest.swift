@@ -1,26 +1,31 @@
 import AppKit
 import OptTabCore
 
-@MainActor private var failures = 0
+@MainActor var failures = 0
 
-@MainActor private func check(_ name: String, _ passed: Bool, _ detail: String = "") {
+@MainActor func check(_ name: String, _ passed: Bool, _ detail: String = "") {
     print("\(passed ? "PASS" : "FAIL") \(name) \(detail)")
     if !passed { failures += 1 }
 }
 
 /// Something the next checks need. Without it they cannot run, so its absence is a failure too.
-@MainActor private func require<T>(_ name: String, _ value: T?) -> T? {
+@MainActor func require<T>(_ name: String, _ value: T?) -> T? {
     if value == nil { check(name, false) }
     return value
 }
 
-private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -> Bool {
+@MainActor func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -> Bool {
     let end = Date().addingTimeInterval(seconds)
     while Date() < end {
         if condition() { return true }
         RunLoop.current.run(until: Date().addingTimeInterval(0.05))
     }
     return condition()
+}
+
+@MainActor func reportAndExit() -> Never {
+    print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
+    exit(failures == 0 ? 0 : 1)
 }
 
 @MainActor func runLiveTest() {
@@ -133,8 +138,7 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
     // Checks only, without the prompt, so macOS asks nothing.
     print("INFO this process may control all apps: \(SystemAccess.isAllowed(bundleID: nil)),",
           "an app that does not exist: \(SystemAccess.isAllowed(bundleID: "local.opttab.none"))")
-    print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
-    exit(failures == 0 ? 0 : 1)
+    reportAndExit()
 }
 
 /// Goes from a full screen window to another one and back, twice: first as after a fresh start of OptTab, then
@@ -201,6 +205,5 @@ private func wait(upTo seconds: TimeInterval = 5, until condition: () -> Bool) -
     fixture.waitUntilExit()
     userApp?.activate()
     RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-    print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
-    exit(failures == 0 ? 0 : 1)
+    reportAndExit()
 }
