@@ -21,8 +21,8 @@ The full screen test takes over the screen for about 20 seconds.
 
 The keys test takes over the front app, the keyboard and the pointer for about 15 seconds: do not type or move
 the mouse meanwhile. Quit OptTab first, because the test does not start while another copy runs. It opens its own
-test app with three windows and starts the given OptTab itself, which should work with the terminal's
-Accessibility permission. Your stored settings are not used for what it tests, and are not changed. If another
+test app with three windows and starts the given OptTab itself. On macOS 27.3, that OptTab worked with the
+terminal's Accessibility permission, also with an ad hoc signature. Your stored settings are not used for what it tests, and are not changed. If another
 app comes to the front, it releases ⌥, sends nothing more and fails. It covers these parts of the
 [manual tests](#manual-tests), only with its own windows:
 
