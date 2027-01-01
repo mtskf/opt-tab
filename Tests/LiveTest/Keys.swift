@@ -3,11 +3,12 @@ import Carbon
 import OptTabCore
 
 /// Tests a built app as a user would: real keys and a real click, and only what can be seen from outside.
-@MainActor func runKeysTest(app path: String) {
+@MainActor func runKeysTest(app path: String?) {
     func refuse(_ reason: String) -> Never {
         print("FAIL \(reason)")
         exit(1)
     }
+    guard let path else { refuse("usage: LiveTest --keys <OptTab.app>") }
     guard let app = Bundle(path: path), let bundleID = app.bundleIdentifier, bundleID == "local.opttab",
           let executable = app.executableURL
     else { refuse("no OptTab at \(path)") }
@@ -41,6 +42,8 @@ private struct Stop: Error {
     private let optionUp: CGEvent
     private var holdsOption = false
     private var hasPressedOption = false
+    /// Stays true when the fixture comes back to the front, because the user may still be at work.
+    private var hasLostFront = false
     private var pointerBefore: CGPoint?
     private let userApp = NSWorkspace.shared.frontmostApplication
     private let optTab = Process()
@@ -71,8 +74,15 @@ private struct Stop: Error {
             try selectWithPanel()
             try cancelWithEsc()
             try openMenu()
+            try requireFixtureInFront()
         } catch {
             check("the test ran to its end", false, (error as? Stop)?.reason ?? "\(error)")
+        }
+        // A crash also takes the panel and the menu off the screen, which the scenarios would accept.
+        if optTab.processIdentifier != 0 {
+            check("OptTab is still running at the end", optTab.isRunning, optTab.isRunning ? "" : """
+                it ended with \(optTab.terminationReason == .exit ? "exit status" : "signal") \(optTab.terminationStatus)
+                """)
         }
         cleanUp()
         reportAndExit()
@@ -193,9 +203,10 @@ private struct Stop: Error {
             event.flags = .maskAlternate
             event.setIntegerValueField(.mouseEventClickState, value: 1)
         }
-        try requireFixtureInFront()
         guard overlays().contains(where: { $0.number == panel && $0.bounds.contains(point) }), isGear(at: point)
         else { throw Stop(reason: "the gear is not where the click would go") }
+        // Last, because looking for the gear takes time.
+        try requireFixtureInFront()
         pointerBefore = pointer
         events.forEach { $0.post(tap: .cghidEventTap) }
         pause(0.01)
@@ -213,7 +224,9 @@ private struct Stop: Error {
     }
 
     private func requireFixtureInFront() throws {
-        guard isFixtureInFront() else { throw Stop(reason: "another app came to the front, so nothing more was sent") }
+        // In this order, because the first one also lets the news of another app arrive.
+        guard isFixtureInFront(), !hasLostFront
+        else { throw Stop(reason: "another app came to the front, so nothing more was sent") }
     }
 
     // MARK: What can be seen from outside
@@ -239,6 +252,7 @@ private struct Stop: Error {
     }
 
     private func threeWindows() throws -> [String] {
+        try requireFixtureInFront()
         let titles = order()
         guard Set(titles) == ["W1", "W2", "W3"], titles.count == 3
         else { throw Stop(reason: "the test windows are not as expected: \(titles)") }
@@ -319,17 +333,19 @@ private struct Stop: Error {
         let first = try threeWindows()
         guard stays(0.5, { isFixtureInFront() && order() == first })
         else { throw Stop(reason: "the test windows did not settle") }
-        releaseOptionWhenLeaving()
+        watchForOtherApps()
     }
 
-    /// If the user goes to another app in the middle of a scenario, what they type there must not come with Option.
-    private func releaseOptionWhenLeaving() {
+    /// Ends the test when another app comes to the front. Releases Option at once, because what the user types
+    /// there must not come with it.
+    private func watchForOtherApps() {
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] notification in
             let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated {
                 guard let self, app?.processIdentifier != self.fixture.processIdentifier else { return }
+                self.hasLostFront = true
                 self.releaseOption()
             }
         }

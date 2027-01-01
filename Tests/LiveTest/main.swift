@@ -13,7 +13,7 @@ case "--fixture": MainActor.assumeIsolated { runFixture() }
 case "--full-screen-fixture": MainActor.assumeIsolated { runFrontFixture(fullScreen: true) }
 case "--front-fixture": MainActor.assumeIsolated { runFrontFixture(fullScreen: false) }
 case "--full-screen": MainActor.assumeIsolated { runFullScreenTest() }
-case "--keys": MainActor.assumeIsolated { runKeysTest(app: CommandLine.arguments[2]) }
+case "--keys": MainActor.assumeIsolated { runKeysTest(app: CommandLine.arguments.dropFirst(2).first) }
 case "--render": MainActor.assumeIsolated { renderReviewImages(to: CommandLine.arguments[2], resources: CommandLine.arguments[3]) }
 case "--icon": MainActor.assumeIsolated { writeIcon(to: CommandLine.arguments[2]) }
 case "--strings": MainActor.assumeIsolated { checkStrings(in: CommandLine.arguments[2]) }
