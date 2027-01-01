@@ -17,6 +17,10 @@ other apps too. If you gave it only for `LiveTest`, remove it when you are done.
     swift run LiveTest --render <folder> Resources    # draw the panel and guide with made-up titles
     swift run LiveTest --strings build/OptTab.app     # check the languages, icon and licence notice in a built app
 
+Every pull request that changes more than `website/` or Markdown files runs the unit tests, builds the app and runs
+`--strings` and `--render` on GitHub. The other tests need the Accessibility permission, so run them yourself.
+Nobody looks at the images there.
+
 The full screen test takes over the screen for about 20 seconds.
 
 The keys test takes over the front app, the keyboard and the pointer for about 15 seconds: do not type or move
